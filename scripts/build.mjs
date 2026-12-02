@@ -1,0 +1,257 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import zlib from 'node:zlib';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const SRC = path.join(ROOT, 'src');
+const DIST = path.join(ROOT, 'dist');
+const DOCS = path.join(ROOT, 'docs');
+
+const MODULES = [
+  'internal/helpers.js',
+  'lang.js',
+  'array.js',
+  'collection.js',
+  'object.js',
+  'string.js',
+  'function.js',
+  'async.js',
+  'math.js',
+  'number.js',
+  'date.js',
+  'util.js',
+  'seq.js',
+];
+
+/**
+ * Safe zero-dependency JS minifier: strips comments and redundant whitespace while
+ * preserving strings, template literals, and regex literals cleanly.
+ */
+function compactJS(code) {
+  let out = '';
+  let i = 0;
+  let state = 'code'; // code | sq | dq | tpl | line | block | regex
+  let prevNonSpace = '';
+
+  const canStartRegex = (ch) => !ch || '(=,:!&|?{};\n'.includes(ch);
+
+  while (i < code.length) {
+    const ch = code[i];
+    const next = code[i + 1];
+
+    if (state === 'code') {
+      if (ch === '/' && next === '/') {
+        state = 'line';
+        i += 2;
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        state = 'block';
+        i += 2;
+        continue;
+      }
+      if (ch === "'") {
+        state = 'sq';
+        out += ch;
+        i++;
+        continue;
+      }
+      if (ch === '"') {
+        state = 'dq';
+        out += ch;
+        i++;
+        continue;
+      }
+      if (ch === '`') {
+        state = 'tpl';
+        out += ch;
+        i++;
+        continue;
+      }
+      if (ch === '/' && canStartRegex(prevNonSpace)) {
+        state = 'regex';
+        out += ch;
+        i++;
+        continue;
+      }
+      if (ch === '\r') {
+        i++;
+        continue;
+      }
+      if (ch === '\n') {
+        if (out && !out.endsWith('\n')) out += '\n';
+        i++;
+        continue;
+      }
+      if (ch === ' ' || ch === '\t') {
+        const last = out[out.length - 1];
+        let j = i + 1;
+        while (j < code.length && (code[j] === ' ' || code[j] === '\t')) j++;
+        const upcoming = code[j] || '';
+        const isWord = (c) => /[A-Za-z0-9_$]/.test(c);
+        const needSpace =
+          (isWord(last) && isWord(upcoming)) ||
+          (last === '+' && upcoming === '+') ||
+          (last === '-' && upcoming === '-') ||
+          (last === '/' && upcoming === '/');
+        if (needSpace && last !== '\n' && last !== ' ') out += ' ';
+        i = j;
+        continue;
+      }
+      out += ch;
+      if (!/\s/.test(ch)) prevNonSpace = ch;
+      i++;
+    } else if (state === 'line') {
+      if (ch === '\n') {
+        state = 'code';
+        if (out && !out.endsWith('\n')) out += '\n';
+      }
+      i++;
+    } else if (state === 'block') {
+      if (ch === '*' && next === '/') {
+        state = 'code';
+        i += 2;
+      } else {
+        i++;
+      }
+    } else if (state === 'sq' || state === 'dq' || state === 'tpl') {
+      const quote = state === 'sq' ? "'" : state === 'dq' ? '"' : '`';
+      out += ch;
+      if (ch === '\\' && next !== undefined) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote) {
+        state = 'code';
+        prevNonSpace = quote;
+      }
+      i++;
+    } else if (state === 'regex') {
+      out += ch;
+      if (ch === '\\' && next !== undefined) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === '[') {
+        i++;
+        while (i < code.length && code[i] !== ']') {
+          out += code[i];
+          if (code[i] === '\\' && code[i + 1] !== undefined) {
+            out += code[++i];
+          }
+          i++;
+        }
+        if (i < code.length) out += code[i++];
+        continue;
+      }
+      if (ch === '/') {
+        state = 'code';
+        prevNonSpace = '/';
+      }
+      i++;
+    }
+  }
+
+  return out
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+function stripModuleDirectives(code) {
+  return code
+    .replace(/^import(?:\s+[\s\S]*?\s+|\s*\{[\s\S]*?\}\s*)from\s*['"][^'"]+['"];\s*$/gm, '')
+    .replace(/^export\s*\{[^}]*\}\s*from\s*['"][^'"]+['"];\s*$/gm, '')
+    .replace(/^export\s*\*\s*from\s*['"][^'"]+['"];\s*$/gm, '')
+    .replace(/^export\s+(async\s+)?function\s+/gm, '$1function ')
+    .replace(/^export\s+(const|let|var)\s+/gm, '$1 ')
+    .replace(/^export\s*\{[^}]*\};\s*$/gm, '');
+}
+
+function extractExports(code) {
+  const names = new Set();
+  for (const m of code.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
+  for (const m of code.matchAll(/^export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
+  for (const m of code.matchAll(/^export\s+\{([^}]*)\}(?:\s*from\s*['"][^'"]+['"])?;/gm)) {
+    for (const part of m[1].split(',')) {
+      const cleaned = part.trim();
+      if (!cleaned) continue;
+      const asMatch = cleaned.match(/\S+\s+as\s+(\S+)/);
+      names.add(asMatch ? asMatch[1] : cleaned);
+    }
+  }
+  return Array.from(names);
+}
+
+fs.rmSync(DIST, { recursive: true, force: true });
+fs.mkdirSync(path.join(DIST, 'internal'), { recursive: true });
+fs.mkdirSync(DOCS, { recursive: true });
+
+const stats = [];
+const allExports = new Set(['VERSION']);
+const bundleParts = [];
+
+for (const rel of MODULES) {
+  const srcPath = path.join(SRC, rel);
+  const raw = fs.readFileSync(srcPath, 'utf8');
+  const minified = compactJS(raw);
+  fs.writeFileSync(path.join(DIST, rel), minified + '\n');
+
+  if (rel !== 'internal/helpers.js') {
+    for (const name of extractExports(raw)) allExports.add(name);
+    stats.push({
+      module: rel.replace('.js', ''),
+      rawBytes: Buffer.byteLength(raw),
+      minBytes: Buffer.byteLength(minified),
+      gzipBytes: zlib.gzipSync(minified, { level: 9 }).length,
+    });
+  }
+  bundleParts.push(stripModuleDirectives(minified));
+}
+
+const indexRaw = fs.readFileSync(path.join(SRC, 'index.js'), 'utf8');
+const indexMin = compactJS(indexRaw);
+fs.writeFileSync(path.join(DIST, 'index.js'), indexMin + '\n');
+
+const exportList = Array.from(allExports);
+const coreBody = compactJS(
+  `${bundleParts.join('\n')}\nconst VERSION = '1.0.0';\nconst sd = { ${exportList.join(', ')} };`
+);
+
+const esmBundle = `${coreBody}\nexport { ${exportList.join(', ')} };\nexport default sd;\n`;
+const cjsBundle = `'use strict';\n${coreBody}\nmodule.exports = sd;\nmodule.exports.default = sd;\n`;
+const browserBundle = `(function(g){'use strict';\n${coreBody}\ng.StrideDash = sd;\ng._sd = sd;\n})(typeof globalThis!=='undefined'?globalThis:window);\n`;
+
+// Validate JS syntax via vm.Script for CJS & Browser bundles
+new vm.Script(cjsBundle, { filename: 'stridedash.cjs' });
+new vm.Script(browserBundle, { filename: 'stridedash.browser.js' });
+
+fs.writeFileSync(path.join(DIST, 'stridedash.bundle.js'), esmBundle);
+fs.writeFileSync(path.join(DIST, 'stridedash.min.js'), esmBundle);
+fs.writeFileSync(path.join(DIST, 'stridedash.cjs'), cjsBundle);
+fs.writeFileSync(path.join(DIST, 'stridedash.browser.js'), browserBundle);
+fs.writeFileSync(path.join(DOCS, 'stridedash.browser.js'), browserBundle);
+fs.mkdirSync(path.join(DOCS, 'cdn'), { recursive: true });
+fs.writeFileSync(path.join(DOCS, 'cdn', 'stridedash.min.js'), browserBundle);
+fs.writeFileSync(path.join(DOCS, 'cdn', 'stridedash.esm.js'), esmBundle);
+
+const totalMin = Buffer.byteLength(esmBundle);
+const totalGzip = zlib.gzipSync(esmBundle, { level: 9 }).length;
+
+if (process.argv.includes('--report') || !process.argv.includes('--quiet')) {
+  console.log('\nStrideDash Build Summary');
+  console.log('========================');
+  for (const s of stats) {
+    console.log(
+      `${s.module.padEnd(14)} raw: ${String(s.rawBytes).padStart(6)} B | min: ${String(s.minBytes).padStart(5)} B | gzip: ${String(s.gzipBytes).padStart(5)} B`
+    );
+  }
+  console.log('------------------------');
+  console.log(`Full Bundle    min: ${(totalMin / 1024).toFixed(2)} KB (${totalMin} B) | gzip: ${(totalGzip / 1024).toFixed(2)} KB (${totalGzip} B)`);
+  console.log(`Lodash v4.18   min: ~70.00 KB | gzip: ~24.00 KB`);
+  console.log(`Savings (gzip) ~${Math.max(0, 100 - (totalGzip / (24 * 1024)) * 100).toFixed(1)}% smaller than Lodash\n`);
+}

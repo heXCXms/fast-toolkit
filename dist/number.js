@@ -1,0 +1,33 @@
+export function clamp(number,lower,upper){
+if(upper===undefined)return Math.min(number,lower);
+const lo=Math.min(lower,upper);
+const hi=Math.max(lower,upper);
+return Math.min(Math.max(number,lo),hi);
+}
+export function inRange(number,start,end){
+if(end===undefined){
+end=start;
+start=0;
+}
+const lo=Math.min(start,end);
+const hi=Math.max(start,end);
+return number>=lo&&number<hi;
+}
+export function random(lower=0,upper=1,floating){
+if(arguments.length===1){
+if(typeof lower==='boolean'){
+floating=lower;
+lower=0;
+upper=1;
+}else{
+upper=lower;
+lower=0;
+}
+}
+const lo=Math.min(lower,upper);
+const hi=Math.max(lower,upper);
+const isFloat=floating||!Number.isInteger(lo)||!Number.isInteger(hi);
+if(isFloat)return lo+Math.random()*(hi-lo);
+return Math.floor(Math.random()*(hi-lo+1))+lo;
+}
+export const randomInt=(min,max)=>random(Math.ceil(min),Math.floor(max),false);

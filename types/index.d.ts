@@ -1,0 +1,405 @@
+export type Iteratee<T, R = unknown> =
+  | ((value: T, indexOrKey?: any, collection?: any) => R)
+  | keyof T
+  | string
+  | [string, unknown]
+  | Partial<T>;
+
+export type Comparator<T> = (a: T, b: T) => boolean;
+export type Path = string | ReadonlyArray<string | number | symbol>;
+
+export interface DebounceOptions {
+  leading?: boolean;
+  trailing?: boolean;
+  maxWait?: number;
+}
+
+export interface DebouncedFunction<T extends (...args: any[]) => any> {
+  (...args: Parameters<T>): ReturnType<T> | undefined;
+  cancel(): void;
+  flush(): ReturnType<T> | undefined;
+}
+
+export interface MemoizeOptions<T extends (...args: any[]) => any> {
+  resolver?: (...args: Parameters<T>) => unknown;
+  ttl?: number;
+  maxSize?: number;
+}
+
+export interface MemoizedFunction<T extends (...args: any[]) => any> {
+  (...args: Parameters<T>): ReturnType<T>;
+  cache: Map<unknown, { val: ReturnType<T>; ts: number }>;
+}
+
+export interface RetryOptions {
+  attempts?: number;
+  delay?: number;
+  backoff?: number;
+  onRetry?: (error: unknown, attempt: number, waitMs: number) => void;
+}
+
+export interface PaginationResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+export interface DiffResult {
+  added: Record<string, unknown>;
+  removed: Record<string, unknown>;
+  changed: Record<string, { from: unknown; to: unknown } | DiffResult>;
+}
+
+export const VERSION: string;
+
+// Array
+export function chunk<T>(arr: readonly T[], size?: number): T[][];
+export function compact<T>(arr: readonly (T | null | undefined | false | 0 | '')[]): T[];
+export function concat<T>(arr: readonly T[], ...values: Array<T | readonly T[]>): T[];
+export function difference<T>(arr: readonly T[], ...values: Array<readonly T[]>): T[];
+export function differenceBy<T>(arr: readonly T[], values: readonly T[], iteratee?: Iteratee<T>): T[];
+export function differenceWith<T>(arr: readonly T[], values: readonly T[], comparator?: Comparator<T>): T[];
+export function drop<T>(arr: readonly T[], n?: number): T[];
+export function dropRight<T>(arr: readonly T[], n?: number): T[];
+export function dropWhile<T>(arr: readonly T[], predicate: Iteratee<T, boolean>): T[];
+export function dropRightWhile<T>(arr: readonly T[], predicate: Iteratee<T, boolean>): T[];
+export function fill<T>(arr: T[], value: T, start?: number, end?: number): T[];
+export function findIndex<T>(arr: readonly T[], predicate: Iteratee<T, boolean>, fromIndex?: number): number;
+export function findLastIndex<T>(arr: readonly T[], predicate: Iteratee<T, boolean>, fromIndex?: number): number;
+export function head<T>(arr: readonly T[]): T | undefined;
+export const first: typeof head;
+export function flatten<T>(arr: ReadonlyArray<T | readonly T[]>): T[];
+export function flattenDeep(arr: readonly unknown[]): unknown[];
+export function flattenDepth(arr: readonly unknown[], depth?: number): unknown[];
+export function fromPairs<V = unknown>(pairs: ReadonlyArray<readonly [PropertyKey, V]>): Record<string, V>;
+export function indexOf<T>(arr: readonly T[], value: T, fromIndex?: number): number;
+export function initial<T>(arr: readonly T[]): T[];
+export function intersection<T>(...arrays: Array<readonly T[]>): T[];
+export function intersectionBy<T>(arr: readonly T[], values: readonly T[], iteratee?: Iteratee<T>): T[];
+export function intersectionWith<T>(arr: readonly T[], values: readonly T[], comparator?: Comparator<T>): T[];
+export function join(arr: readonly unknown[], separator?: string): string;
+export function last<T>(arr: readonly T[]): T | undefined;
+export function lastIndexOf<T>(arr: readonly T[], value: T, fromIndex?: number): number;
+export function nth<T>(arr: readonly T[], n?: number): T | undefined;
+export function pull<T>(arr: T[], ...values: T[]): T[];
+export function pullAll<T>(arr: T[], values?: readonly T[]): T[];
+export function pullAt<T>(arr: T[], ...indexes: Array<number | readonly number[]>): T[];
+export function remove<T>(arr: T[], predicate: Iteratee<T, boolean>): T[];
+export function reverse<T>(arr: T[]): T[];
+export function slice<T>(arr: readonly T[], start?: number, end?: number): T[];
+export function sortedIndex<T>(arr: readonly T[], value: T): number;
+export function sortedUniq<T>(arr: readonly T[]): T[];
+export function tail<T>(arr: readonly T[]): T[];
+export function take<T>(arr: readonly T[], n?: number): T[];
+export function takeRight<T>(arr: readonly T[], n?: number): T[];
+export function takeWhile<T>(arr: readonly T[], predicate: Iteratee<T, boolean>): T[];
+export function takeRightWhile<T>(arr: readonly T[], predicate: Iteratee<T, boolean>): T[];
+export function union<T>(...arrays: Array<readonly T[]>): T[];
+export function unionBy<T>(...args: unknown[]): T[];
+export function uniq<T>(arr: readonly T[]): T[];
+export function uniqBy<T>(arr: readonly T[], iteratee?: Iteratee<T>): T[];
+export function uniqWith<T>(arr: readonly T[], comparator?: Comparator<T>): T[];
+export function unzip(arr: readonly unknown[][]): unknown[][];
+export function without<T>(arr: readonly T[], ...values: T[]): T[];
+export function xor<T>(...arrays: Array<readonly T[]>): T[];
+export function xorBy<T>(...args: unknown[]): T[];
+export function zip(...arrays: Array<readonly unknown[]>): unknown[][];
+export function zipObject<V = unknown>(props?: readonly PropertyKey[], values?: readonly V[]): Record<string, V>;
+export function toggle<T>(arr: readonly T[], item: T, by?: Iteratee<T>): T[];
+export function move<T>(arr: readonly T[], fromIndex: number, toIndex: number): T[];
+export function insertAt<T>(arr: readonly T[], index: number, ...items: T[]): T[];
+export function removeAt<T>(arr: readonly T[], index: number): T[];
+export function paginate<T>(arr: readonly T[], page?: number, pageSize?: number): PaginationResult<T>;
+
+// Collection
+export function countBy<T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T>): Record<string, number>;
+export function forEach<T>(collection: T, iteratee?: (v: any, k: any, c: T) => unknown): T;
+export const each: typeof forEach;
+export function forEachRight<T>(collection: T, iteratee?: (v: any, k: any, c: T) => unknown): T;
+export const eachRight: typeof forEachRight;
+export function every<T>(collection: readonly T[] | Record<string, T>, predicate?: Iteratee<T, boolean>): boolean;
+export function filter<T>(collection: readonly T[] | Record<string, T>, predicate?: Iteratee<T, boolean>): T[];
+export function find<T>(collection: readonly T[] | Record<string, T>, predicate?: Iteratee<T, boolean>, fromIndex?: number): T | undefined;
+export function findLast<T>(collection: readonly T[] | Record<string, T>, predicate?: Iteratee<T, boolean>, fromIndex?: number): T | undefined;
+export function flatMap<T, R>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T, R | readonly R[]>): R[];
+export function flatMapDeep<T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T>): unknown[];
+export function flatMapDepth<T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T>, depth?: number): unknown[];
+export function groupBy<T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T>): Record<string, T[]>;
+export function groupMap<T, K = unknown>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T, K>): Map<K, T[]>;
+export function includes(collection: unknown, value: unknown, fromIndex?: number): boolean;
+export function invokeMap(collection: readonly unknown[], path: string | ((...args: any[]) => unknown), ...args: unknown[]): unknown[];
+export function keyBy<T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T>): Record<string, T>;
+export const indexBy: typeof keyBy;
+export function map<T, R = T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T, R>): R[];
+export function orderBy<T>(collection: readonly T[] | Record<string, T>, iteratees?: Iteratee<T> | ReadonlyArray<Iteratee<T>>, orders?: Array<'asc' | 'desc' | boolean>): T[];
+export function partition<T>(collection: readonly T[] | Record<string, T>, predicate: Iteratee<T, boolean>): [T[], T[]];
+export function reduce<T, R = T>(collection: readonly T[] | Record<string, T>, iteratee: (acc: R, val: T, key: any, col: any) => R, accumulator?: R): R;
+export function reduceRight<T, R = T>(collection: readonly T[] | Record<string, T>, iteratee: (acc: R, val: T, key: any, col: any) => R, accumulator?: R): R;
+export function reject<T>(collection: readonly T[] | Record<string, T>, predicate: Iteratee<T, boolean>): T[];
+export function sample<T>(collection: readonly T[] | Record<string, T>): T | undefined;
+export function sampleSize<T>(collection: readonly T[] | Record<string, T>, n?: number): T[];
+export function shuffle<T>(collection: readonly T[] | Record<string, T>): T[];
+export function size(collection: unknown): number;
+export function some<T>(collection: readonly T[] | Record<string, T>, predicate?: Iteratee<T, boolean>): boolean;
+export function sortBy<T>(collection: readonly T[] | Record<string, T>, ...iteratees: Array<Iteratee<T> | ReadonlyArray<Iteratee<T>>>): T[];
+
+// Object
+export function assign<T extends object>(target: T, ...sources: object[]): T;
+export function assignIn<T extends object>(target: T, ...sources: object[]): T;
+export const extend: typeof assignIn;
+export function at(obj: unknown, ...paths: Array<Path | readonly Path[]>): unknown[];
+export function defaults<T extends object>(target: T, ...sources: object[]): T;
+export function defaultsDeep<T extends object>(target: T, ...sources: object[]): T;
+export function toPairs<T = unknown>(obj: Record<string, T> | Map<unknown, T>): Array<[string, T]>;
+export const entries: typeof toPairs;
+export function toPairsIn<T = unknown>(obj: Record<string, T>): Array<[string, T]>;
+export const entriesIn: typeof toPairsIn;
+export function findKey<T extends object>(obj: T, predicate: Iteratee<T[keyof T], boolean>): string | undefined;
+export function findLastKey<T extends object>(obj: T, predicate: Iteratee<T[keyof T], boolean>): string | undefined;
+export function forIn<T extends object>(obj: T, iteratee: (val: any, key: string, obj: T) => unknown): T;
+export function forOwn<T extends object>(obj: T, iteratee: (val: any, key: string, obj: T) => unknown): T;
+export function functions(obj: unknown): string[];
+export function functionsIn(obj: unknown): string[];
+export function get<TDefault = undefined>(obj: unknown, path: Path, defaultValue?: TDefault): any;
+export function has(obj: unknown, path: Path): boolean;
+export function hasIn(obj: unknown, path: Path): boolean;
+export function invert(obj: Record<string, unknown>): Record<string, string>;
+export function invertBy(obj: Record<string, unknown>, iteratee?: (v: unknown) => string): Record<string, string[]>;
+export function keys(obj: unknown): string[];
+export function keysIn(obj: unknown): string[];
+export function mapKeys<T extends Record<string, unknown>>(obj: T, iteratee: (val: T[keyof T], key: string, obj: T) => PropertyKey): Record<string, T[keyof T]>;
+export function mapValues<T extends Record<string, unknown>, R>(obj: T, iteratee: (val: T[keyof T], key: string, obj: T) => R): Record<keyof T, R>;
+export function merge<T extends object>(target: T, ...sources: object[]): T;
+export function mergeWith<T extends object>(target: T, ...args: unknown[]): T;
+export function omit<T extends object, K extends keyof T>(obj: T, ...paths: Array<K | Path | ReadonlyArray<K | Path>>): Partial<T>;
+export function omitBy<T extends Record<string, unknown>>(obj: T, predicate?: (val: unknown, key: string) => boolean): Partial<T>;
+export function pick<T extends object, K extends keyof T>(obj: T, ...paths: Array<K | Path | ReadonlyArray<K | Path>>): Pick<T, K>;
+export function pickBy<T extends Record<string, unknown>>(obj: T, predicate?: (val: unknown, key: string) => boolean): Partial<T>;
+export function result(obj: unknown, path: Path, defaultValue?: unknown): unknown;
+export function set<T extends object>(obj: T, path: Path, value: unknown): T;
+export function setWith<T extends object>(obj: T, path: Path, value: unknown, customizer?: (nsValue: unknown, key: string, obj: object) => unknown): T;
+export function transform<T extends object, R = Record<string, unknown>>(obj: T, iteratee: (acc: R, val: any, key: any, obj: T) => unknown, accumulator?: R): R;
+export function unset(obj: unknown, path: Path): boolean;
+export function update<T extends object>(obj: T, path: Path, updater: ((val: any) => unknown) | unknown): T;
+export function updateWith<T extends object>(obj: T, path: Path, updater: ((val: any) => unknown) | unknown, customizer?: (nsValue: unknown, key: string, obj: object) => unknown): T;
+export function values<T = unknown>(obj: Record<string, T>): T[];
+export function valuesIn<T = unknown>(obj: Record<string, T>): T[];
+export function diff(a?: Record<string, unknown>, b?: Record<string, unknown>): DiffResult;
+export function prune<T>(value: T, options?: { removeEmptyStrings?: boolean; removeEmptyContainers?: boolean }): T | undefined;
+export function flattenObject(obj: Record<string, unknown>, prefix?: string, separator?: string): Record<string, unknown>;
+export function unflattenObject(obj: Record<string, unknown>): Record<string, unknown>;
+export function freezeDeep<T>(obj: T): Readonly<T>;
+
+// String
+export function camelCase(str?: string): string;
+export function capitalize(str?: string): string;
+export function deburr(str?: string): string;
+export function endsWith(str?: string, target?: string, position?: number): boolean;
+export function escape(str?: string): string;
+export function escapeRegExp(str?: string): string;
+export function kebabCase(str?: string): string;
+export function lowerCase(str?: string): string;
+export function lowerFirst(str?: string): string;
+export function pad(str?: string, length?: number, chars?: string): string;
+export function padEnd(str?: string, length?: number, chars?: string): string;
+export function padStart(str?: string, length?: number, chars?: string): string;
+export function repeat(str?: string, n?: number): string;
+export function replace(str: string, pattern: string | RegExp, replacement: string): string;
+export function snakeCase(str?: string): string;
+export function split(str: string, separator: string | RegExp, limit?: number): string[];
+export function startCase(str?: string): string;
+export function startsWith(str?: string, target?: string, position?: number): boolean;
+export function toLower(str?: string): string;
+export function toUpper(str?: string): string;
+export function trim(str?: string, chars?: string): string;
+export function trimEnd(str?: string, chars?: string): string;
+export function trimStart(str?: string, chars?: string): string;
+export function truncate(str?: string, options?: { length?: number; omission?: string; separator?: string | RegExp }): string;
+export function unescape(str?: string): string;
+export function upperCase(str?: string): string;
+export function upperFirst(str?: string): string;
+export function words(str?: string, pattern?: RegExp): string[];
+export function slugify(str?: string, separator?: string): string;
+export function mask(str?: string, options?: { start?: number; end?: number; char?: string }): string;
+export function truncateWords(str?: string, maxWords?: number, omission?: string): string;
+export function stripHtml(str?: string): string;
+export function formatBytes(bytes: number, decimals?: number): string;
+
+// Lang
+export function castArray<T>(value?: T | T[]): T[];
+export function clone<T>(value: T): T;
+export function cloneWith<T>(value: T, customizer?: (value: T) => unknown): T;
+export function cloneDeep<T>(value: T): T;
+export function cloneDeepWith<T>(value: T, customizer?: (value: unknown) => unknown): T;
+export function conformsTo(obj: Record<string, unknown>, source: Record<string, (val: unknown) => boolean>): boolean;
+export function eq(a: unknown, b: unknown): boolean;
+export function gt(a: number | string, b: number | string): boolean;
+export function gte(a: number | string, b: number | string): boolean;
+export function lt(a: number | string, b: number | string): boolean;
+export function lte(a: number | string, b: number | string): boolean;
+export function isArguments(v: unknown): boolean;
+export function isArray(v: unknown): v is unknown[];
+export function isArrayBuffer(v: unknown): v is ArrayBuffer;
+export function isArrayLike(v: unknown): boolean;
+export function isArrayLikeObject(v: unknown): boolean;
+export function isBoolean(v: unknown): v is boolean;
+export function isDate(v: unknown): v is Date;
+export function isDefined<T>(v: T): v is NonNullable<T>;
+export function isElement(v: unknown): boolean;
+export function isEmpty(v: unknown): boolean;
+export function isEqual(a: unknown, b: unknown): boolean;
+export function isEqualWith(a: unknown, b: unknown, customizer?: (a: unknown, b: unknown) => boolean | undefined): boolean;
+export function isError(v: unknown): v is Error;
+export function isFinite(v: unknown): v is number;
+export function isFunction(v: unknown): v is (...args: any[]) => any;
+export function isInteger(v: unknown): v is number;
+export function isLength(v: unknown): boolean;
+export function isMap(v: unknown): v is Map<unknown, unknown>;
+export function isMatch(obj: unknown, src: unknown): boolean;
+export function isMatchWith(obj: unknown, src: unknown, customizer?: (...args: any[]) => boolean | undefined): boolean;
+export function isNaN(v: unknown): boolean;
+export function isNative(v: unknown): boolean;
+export function isNil(v: unknown): v is null | undefined;
+export function isNonEmpty(v: unknown): boolean;
+export function isNull(v: unknown): v is null;
+export function isNumber(v: unknown): v is number;
+export function isObject(v: unknown): v is object;
+export function isObjectLike(v: unknown): boolean;
+export function isPlainObject(v: unknown): v is Record<string, unknown>;
+export function isRegExp(v: unknown): v is RegExp;
+export function isSafeInteger(v: unknown): v is number;
+export function isSet(v: unknown): v is Set<unknown>;
+export function isString(v: unknown): v is string;
+export function isSymbol(v: unknown): v is symbol;
+export function isTypedArray(v: unknown): boolean;
+export function isUndefined(v: unknown): v is undefined;
+export function isWeakMap(v: unknown): v is WeakMap<object, unknown>;
+export function isWeakSet(v: unknown): v is WeakSet<object>;
+export function safeJsonParse<T = unknown>(str: string, fallback?: T): T;
+export function toArray(v: unknown): unknown[];
+export function toFinite(v: unknown): number;
+export function toInteger(v: unknown): number;
+export function toLength(v: unknown): number;
+export function toNumber(v: unknown): number;
+export function toPlainObject(v: unknown): Record<string, unknown>;
+export function toSafeInteger(v: unknown): number;
+export function toString(v: unknown): string;
+
+// Function
+export function after<T extends (...args: any[]) => any>(n: number, fn: T): T;
+export function ary<T extends (...args: any[]) => any>(fn: T, n?: number): (...args: any[]) => ReturnType<T>;
+export function before<T extends (...args: any[]) => any>(n: number, fn: T): T;
+export function bind<T extends (...args: any[]) => any>(fn: T, thisArg: unknown, ...partials: unknown[]): (...args: any[]) => ReturnType<T>;
+export function curry(fn: (...args: any[]) => any, arity?: number): (...args: any[]) => any;
+export function curryRight(fn: (...args: any[]) => any, arity?: number): (...args: any[]) => any;
+export function debounce<T extends (...args: any[]) => any>(fn: T, wait?: number, options?: DebounceOptions): DebouncedFunction<T>;
+export function defer(fn: (...args: any[]) => void, ...args: unknown[]): ReturnType<typeof setTimeout>;
+export function delay(fn: (...args: any[]) => void, wait: number, ...args: unknown[]): ReturnType<typeof setTimeout>;
+export function flip<T extends (...args: any[]) => any>(fn: T): (...args: any[]) => ReturnType<T>;
+export function memoize<T extends (...args: any[]) => any>(fn: T, options?: MemoizeOptions<T> | ((...args: Parameters<T>) => unknown)): MemoizedFunction<T>;
+export function negate<T extends (...args: any[]) => boolean>(predicate: T): T;
+export function once<T extends (...args: any[]) => any>(fn: T): T;
+export function overArgs(fn: (...args: any[]) => any, ...transforms: Array<((v: any) => any) | ReadonlyArray<(v: any) => any>>): (...args: any[]) => any;
+export function partial(fn: (...args: any[]) => any, ...partials: unknown[]): (...args: any[]) => any;
+export function partialRight(fn: (...args: any[]) => any, ...partials: unknown[]): (...args: any[]) => any;
+export function rearg(fn: (...args: any[]) => any, ...indexes: Array<number | readonly number[]>): (...args: any[]) => any;
+export function rest(fn: (...args: any[]) => any, start?: number): (...args: any[]) => any;
+export function spread(fn: (...args: any[]) => any): (args: readonly unknown[]) => any;
+export function throttle<T extends (...args: any[]) => any>(fn: T, wait?: number, options?: Pick<DebounceOptions, 'leading' | 'trailing'>): DebouncedFunction<T>;
+export function unary<T extends (...args: any[]) => any>(fn: T): (arg: Parameters<T>[0]) => ReturnType<T>;
+export function wrap<T, R>(value: T, wrapper: (val: T, ...args: any[]) => R): (...args: any[]) => R;
+
+// Async
+export function sleep(ms: number): Promise<void>;
+export function timeout<T>(promise: Promise<T>, ms: number, message?: string): Promise<T>;
+export function retry<T>(fn: (attempt: number) => Promise<T> | T, options?: RetryOptions): Promise<T>;
+export function pMap<T, R>(items: Iterable<T>, mapper: (item: T, index: number, array: T[]) => Promise<R> | R, options?: { concurrency?: number }): Promise<R[]>;
+export function debounceAsync<T extends (...args: any[]) => Promise<any>>(fn: T, wait?: number): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>;
+export function throttleAsync<T extends (...args: any[]) => Promise<any>>(fn: T, wait?: number): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>;
+export function tryCatch<T>(fnOrPromise: Promise<T> | ((...args: any[]) => Promise<T> | T), ...args: unknown[]): Promise<[Error, undefined] | [null, T]>;
+
+// Math, Number, Date
+export function add(a: number, b: number): number;
+export function subtract(a: number, b: number): number;
+export function multiply(a: number, b: number): number;
+export function divide(a: number, b: number): number;
+export function ceil(n: number, precision?: number): number;
+export function floor(n: number, precision?: number): number;
+export function round(n: number, precision?: number): number;
+export function sum(arr: readonly number[]): number;
+export function sumBy<T>(arr: readonly T[], iteratee?: Iteratee<T, number>): number;
+export function mean(arr: readonly number[]): number;
+export function meanBy<T>(arr: readonly T[], iteratee?: Iteratee<T, number>): number;
+export function max<T>(arr: readonly T[]): T | undefined;
+export function maxBy<T>(arr: readonly T[], iteratee?: Iteratee<T>): T | undefined;
+export function min<T>(arr: readonly T[]): T | undefined;
+export function minBy<T>(arr: readonly T[], iteratee?: Iteratee<T>): T | undefined;
+export function median(arr: readonly number[]): number;
+export function percent(part: number, total: number, decimals?: number): number;
+export function clamp(number: number, lower: number, upper?: number): number;
+export function inRange(number: number, start: number, end?: number): boolean;
+export function random(lower?: number | boolean, upper?: number, floating?: boolean): number;
+export function randomInt(min: number, max: number): number;
+export function now(): number;
+export function formatDuration(ms: number): string;
+
+// Util & Seq
+export function attempt<T>(fn: (...args: any[]) => T, ...args: unknown[]): T | Error;
+export function cond(pairs: ReadonlyArray<readonly [Iteratee<any, boolean>, (...args: any[]) => any]>): (...args: any[]) => any;
+export function conforms(source: Record<string, (val: unknown) => boolean>): (obj: Record<string, unknown>) => boolean;
+export function constant<T>(value: T): () => T;
+export function defaultTo<T>(value: T | null | undefined, defaultValue: T): T;
+export function flow(...funcs: Array<((...args: any[]) => any) | ReadonlyArray<(...args: any[]) => any>>): (...args: any[]) => any;
+export function flowRight(...funcs: Array<((...args: any[]) => any) | ReadonlyArray<(...args: any[]) => any>>): (...args: any[]) => any;
+export function identity<T>(value: T): T;
+export function iteratee<T>(value: Iteratee<T>): (obj: T) => unknown;
+export function matches(source: Record<string, unknown>): (obj: unknown) => boolean;
+export function matchesProperty(path: Path, srcValue: unknown): (obj: unknown) => boolean;
+export function method(path: Path, ...args: unknown[]): (obj: unknown) => unknown;
+export function methodOf(obj: unknown, ...args: unknown[]): (path: Path) => unknown;
+export function noop(): void;
+export function nthArg(n?: number): (...args: any[]) => unknown;
+export function over(...iteratees: Array<Iteratee<any> | ReadonlyArray<Iteratee<any>>>): (...args: any[]) => unknown[];
+export function overEvery(...predicates: Array<Iteratee<any, boolean> | ReadonlyArray<Iteratee<any, boolean>>>): (...args: any[]) => boolean;
+export function overSome(...predicates: Array<Iteratee<any, boolean> | ReadonlyArray<Iteratee<any, boolean>>>): (...args: any[]) => boolean;
+export function property(path: Path): (obj: unknown) => unknown;
+export function propertyOf(obj: unknown): (path: Path) => unknown;
+export function range(start: number, end?: number, step?: number): number[];
+export function rangeRight(start: number, end?: number, step?: number): number[];
+export function stubArray(): unknown[];
+export function stubFalse(): false;
+export function stubObject(): Record<string, never>;
+export function stubString(): '';
+export function stubTrue(): true;
+export function times<R>(n: number, iteratee?: (index: number) => R): R[];
+export function toPath(path: Path): Array<string | symbol>;
+export function uniqueId(prefix?: string): string;
+export function invariant(condition: unknown, message?: string | (() => string)): asserts condition;
+export function assertNever(value: never, message?: string): never;
+export function parseQuery(input?: string): Record<string, string | string[]>;
+export function buildQuery(params?: Record<string, unknown>): string;
+
+export function pipe<A>(value: A): A;
+export function pipe<A, B>(value: A, fn1: (a: A) => B): B;
+export function pipe<A, B, C>(value: A, fn1: (a: A) => B, fn2: (b: B) => C): C;
+export function pipe<A, B, C, D>(value: A, fn1: (a: A) => B, fn2: (b: B) => C, fn3: (c: C) => D): D;
+export function pipe<A, B, C, D, E>(value: A, fn1: (a: A) => B, fn2: (b: B) => C, fn3: (c: C) => D, fn4: (d: D) => E): E;
+export function pipe(value: unknown, ...fns: Array<(v: any) => any>): unknown;
+export function tap<T>(value: T, interceptor: (value: T) => void): T;
+export function thru<T, R>(value: T, interceptor: (value: T) => R): R;
+export function chain<T>(value: T): {
+  tap(fn: (v: T) => void): ReturnType<typeof chain<T>>;
+  thru<R>(fn: (v: T) => R): ReturnType<typeof chain<R>>;
+  map<R>(fn: (item: any, idx: number) => R): ReturnType<typeof chain<R[]>>;
+  filter(fn: (item: any, idx: number) => boolean): ReturnType<typeof chain<T>>;
+  value(): T;
+  valueOf(): T;
+  toJSON(): T;
+};
+
+declare const sd: Record<string, any> & { VERSION: string };
+export default sd;

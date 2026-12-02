@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StrideDash — Local Interactive Example &amp; Test Playground</title>
+  <script>
+    // Works seamlessly both locally (file://) and via npm run example
+  </script>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b0f17; color: #eef2ff; padding: 24px; }
+    .box { max-width: 960px; margin: 0 auto; background: #121826; border: 1px solid #26324a; border-radius: 12px; padding: 20px; }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.82rem; color: #9aa7c2; margin-bottom: 4px; }
+    select, textarea { width: 100%; background: #192234; color: #eef2ff; border: 1px solid #26324a; border-radius: 8px; padding: 10px; font-family: ui-monospace, monospace; box-sizing: border-box; }
+    textarea { min-height: 90px; }
+    button { background: #38bdf8; color: #06101d; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; margin-right: 8px; }
+    pre { background: #070a10; border: 1px solid #26324a; border-radius: 8px; padding: 12px; overflow: auto; font-size: 0.86rem; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>StrideDash — Pure HTML Example &amp; Input/Output Tester</h1>
+    <p style="color:#9aa7c2;">Zero-dependency pure browser example using <code>../dist/stridedash.browser.js</code> (works offline via <code>file://</code>). For the full docs site, open <a style="color:#38bdf8;" href="../docs/index.html">docs/index.html</a>.</p>
+
+    <div class="grid">
+      <div>
+        <label for="fnSelect">Choose Function</label>
+        <select id="fnSelect">
+          <option value="chunk">chunk(array, size)</option>
+          <option value="groupBy">groupBy(collection, key)</option>
+          <option value="diff">diff(objA, objB) [NEW]</option>
+          <option value="prune">prune(obj) [NEW]</option>
+          <option value="toggle">toggle(array, item) [NEW]</option>
+          <option value="move">move(array, from, to) [NEW]</option>
+          <option value="slugify">slugify(text) [NEW]</option>
+          <option value="mask">mask(text, options) [NEW]</option>
+          <option value="paginate">paginate(array, page, size) [NEW]</option>
+          <option value="retry">retry(asyncFn, options) [NEW]</option>
+          <option value="pipe">pipe(val, ...fns) [NEW]</option>
+        </select>
+      </div>
+      <div>
+        <label for="arg1">Input 1 (JSON or JS)</label>
+        <textarea id="arg1">[1, 2, 3, 4, 5, 6]</textarea>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <label for="arg2">Input 2 (Optional JSON or JS)</label>
+      <textarea id="arg2" style="min-height:54px;">2</textarea>
+    </div>
+
+    <button id="runBtn" type="button">Run Function</button>
+    <button id="testAllBtn" type="button" style="background:#a3e635;">Run Quick Assertions</button>
+
+    <h3>Output</h3>
+    <pre id="out"></pre>
+  </div>
+
+  <script src="../dist/stridedash.browser.js"></script>
+  <script>
+    const sd = window.StrideDash;
+    const PRESETS = {
+      chunk: ['[1, 2, 3, 4, 5, 6]', '2'],
+      groupBy: ['[{"role":"admin","name":"Ada"},{"role":"dev","name":"Linus"}]', '"role"'],
+      diff: ['{"a":1,"b":2}', '{"a":1,"b":3,"c":4}'],
+      prune: ['{"name":"StrideDash","empty":"","nil":null,"tags":["js",""]}', ''],
+      toggle: ['["angular","ts","vite"]', '"ts"'],
+      move: ['["a","b","c","d"]', '0, 2'],
+      slugify: ['"Hello World! StrideDash 2026"', ''],
+      mask: ['"9876543210"', '{"start":2,"end":2}'],
+      paginate: ['[1,2,3,4,5,6,7]', '2, 3'],
+      retry: ['async () => "Retried & succeeded!"', '{"attempts":2,"delay":10}'],
+      pipe: ['[1, 2, 2, 3, 4]', '(x) => sd.uniq(x), (x) => sd.chunk(x, 2)']
+    };
+
+    const fnSelect = document.getElementById('fnSelect');
+    const arg1El = document.getElementById('arg1');
+    const arg2El = document.getElementById('arg2');
+    const outEl = document.getElementById('out');
+
+    function parseArgs(raw) {
+      const t = raw.trim();
+      if (!t) return [];
+      return new Function('sd', `return [${t}];`)(sd);
+    }
+
+    async function run() {
+      try {
+        const args = [...parseArgs(arg1El.value), ...parseArgs(arg2El.value)];
+        const res = await sd[fnSelect.value](...args);
+        outEl.textContent = JSON.stringify(res, null, 2);
+      } catch (e) {
+        outEl.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    fnSelect.addEventListener('change', () => {
+      const [a1, a2] = PRESETS[fnSelect.value];
+      arg1El.value = a1;
+      arg2El.value = a2;
+      run();
+    });
+
+    document.getElementById('runBtn').addEventListener('click', run);
+    document.getElementById('testAllBtn').addEventListener('click', () => {
+      const checks = [
+        sd.chunk([1, 2, 3, 4], 2).length === 2,
+        sd.slugify('StrideDash JS!') === 'stridedash-js',
+        sd.prune({ a: 1, b: '' }).b === undefined,
+        sd.diff({ a: 1 }, { a: 2 }).changed.a.to === 2,
+        sd.toggle(['a'], 'b').length === 2
+      ];
+      outEl.textContent = checks.every(Boolean)
+        ? 'ALL 5 QUICK ASSERTIONS PASSED!'
+        : 'SOME ASSERTIONS FAILED: ' + JSON.stringify(checks);
+    });
+
+    run();
+  </script>
+</body>
+</html>

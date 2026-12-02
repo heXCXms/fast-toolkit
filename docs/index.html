@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StrideDash — Lightweight Zero-Dependency Lodash Alternative for JavaScript &amp; TypeScript</title>
+  <meta name="description" content="StrideDash is a zero-dependency, tree-shakable, prototype-pollution-safe modern JavaScript and TypeScript utility library. Smaller than Lodash (~15 KB gzipped) with async utilities, diff, prune, pipe, and UI state helpers." />
+  <meta name="keywords" content="stridedash, lodash alternative, lightweight lodash, zero dependency javascript utilities, typescript utility library, debounceAsync, retry, deep diff, prune object, hexcxms" />
+  <meta name="author" content="heXCXms" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://hexcxms.github.io/stridedash/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="StrideDash — Zero-Dependency Modern Lodash Alternative" />
+  <meta property="og:description" content="200+ fast, TypeScript-ready utilities in ~15 KB gzipped with 0 dependencies, async helpers, diff, prune, and interactive browser playground." />
+  <meta property="og:url" content="https://hexcxms.github.io/stridedash/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="StrideDash — Zero-Dependency Modern Lodash Alternative" />
+  <meta name="twitter:description" content="Smaller, safer, TypeScript-first Lodash alternative with async utilities and an interactive playground." />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "StrideDash",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Cross-platform",
+    "softwareVersion": "1.0.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://hexcxms.github.io/stridedash/",
+    "downloadUrl": "https://www.npmjs.com/package/stridedash",
+    "codeRepository": "https://github.com/heXCXms/stridedash",
+    "author": {
+      "@type": "Person",
+      "name": "heXCXms",
+      "email": "msuthar.work@gmail.com",
+      "url": "https://github.com/heXCXms"
+    },
+    "description": "Zero-dependency, lightweight, tree-shakable modern JavaScript and TypeScript utility library."
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #192234;
+      --border: #26324a;
+      --text: #eef2ff;
+      --muted: #9aa7c2;
+      --accent: #38bdf8;
+      --accent-2: #a3e635;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    body.light {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-2: #eef2f8;
+      --border: #d5deed;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #16a34a;
+      --danger: #dc2626;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1240px; margin: 0 auto; padding: 24px 20px 60px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px;
+    }
+    .brand h1 { margin: 0; font-size: 1.9rem; letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.96rem; }
+    .nav-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); color: #06101d; border-color: transparent; }
+    .btn-coffee { background: #ffdd00; color: #000; border-color: transparent; }
+
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 26px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; color: var(--accent-2); }
+    .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    .layout { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 1.05rem; }
+
+    .search-input, textarea, select, input[type="text"] {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+      font-family: var(--mono); font-size: 0.86rem;
+    }
+    .search-input { font-family: var(--sans); margin-bottom: 10px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      font-size: 0.75rem; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #06101d; border-color: transparent; font-weight: 700; }
+
+    .method-list { max-height: 490px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .method-item {
+      display: flex; justify-content: space-between; align-items: center; padding: 7px 10px;
+      border-radius: 8px; cursor: pointer; font-family: var(--mono); font-size: 0.84rem;
+      border: 1px solid transparent;
+    }
+    .method-item:hover { background: var(--surface-2); }
+    .method-item.active { background: var(--surface-2); border-color: var(--accent); color: var(--accent); }
+    .badge {
+      font-family: var(--sans); font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+    }
+    .badge-new { background: rgba(163, 230, 53, 0.16); color: var(--accent-2); }
+    .badge-cat { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+    .sig { font-family: var(--mono); font-size: 0.9rem; background: var(--surface-2); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); }
+    .args-grid { display: grid; gap: 10px; margin-top: 12px; }
+    .arg-label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; font-family: var(--mono); }
+    textarea { min-height: 76px; resize: vertical; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    .output-box {
+      margin-top: 12px; background: #070a10; color: #e2e8f0; border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px; font-family: var(--mono); font-size: 0.84rem;
+      white-space: pre-wrap; word-break: break-word; min-height: 76px;
+    }
+    body.light .output-box { background: #0f172a; color: #f8fafc; }
+    .meta-line { font-size: 0.78rem; color: var(--muted); margin-left: auto; }
+    .test-list { display: grid; gap: 8px; margin-top: 12px; }
+    .test-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--surface-2); padding: 8px 12px; border-radius: 8px; font-size: 0.84rem;
+    }
+    .pass { color: var(--accent-2); font-weight: 700; }
+    .fail { color: var(--danger); font-weight: 700; }
+
+    footer {
+      margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>StrideDash <span style="font-size:0.9rem;color:var(--accent);font-weight:600;">v1.0.0</span></h1>
+        <p>Zero-dependency, tree-shakable, TypeScript-first Lodash alternative with async, diff, prune, pipe &amp; UI state helpers.</p>
+      </div>
+      <div class="nav-actions">
+        <button class="btn" id="themeBtn" type="button">Toggle Light/Dark</button>
+        <a class="btn" href="https://github.com/heXCXms/stridedash" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn" href="https://www.npmjs.com/package/stridedash" target="_blank" rel="noopener">npm</a>
+        <a class="btn btn-coffee" href="https://www.buymeacoffee.com/msuthar" target="_blank" rel="noopener">Buy Me a Coffee</a>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="Library metrics">
+      <div class="stat-card">
+        <div class="stat-label">Runtime Dependencies</div>
+        <div class="stat-val">0</div>
+        <div class="stat-sub">Pure ES2022+ JavaScript &amp; TypeScript</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Full Bundle (Gzip)</div>
+        <div class="stat-val">~15.1 KB</div>
+        <div class="stat-sub">~37% smaller than Lodash (~24 KB)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Per-Module Tree-Shaking</div>
+        <div class="stat-val">0.25 – 2.3 KB</div>
+        <div class="stat-sub">Import only what you use via ESM</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Security</div>
+        <div class="stat-val">Hardened</div>
+        <div class="stat-sub">Prototype-pollution &amp; eval-free</div>
+      </div>
+    </section>
+
+    <main class="layout">
+      <aside class="panel">
+        <h2>Methods (<span id="countLabel">0</span>)</h2>
+        <input id="searchBox" class="search-input" type="search" placeholder="Search functions (e.g. chunk, retry, diff)..." />
+        <div class="chips" id="catChips"></div>
+        <div class="method-list" id="methodList"></div>
+      </aside>
+
+      <div class="stack">
+        <section class="panel" aria-label="Interactive Function Tester">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <h2 id="fnTitle" style="margin:0;">Select a function</h2>
+            <span id="fnBadge" class="badge badge-new">NEW</span>
+          </div>
+          <p id="fnDesc" style="margin:0 0 10px;color:var(--muted);font-size:0.9rem;"></p>
+          <div id="fnSig" class="sig"></div>
+
+          <div class="args-grid" id="argsContainer"></div>
+
+          <div class="row-actions">
+            <button class="btn btn-primary" id="runBtn" type="button">Run Function</button>
+            <button class="btn" id="resetBtn" type="button">Reset Sample</button>
+            <span class="meta-line" id="runMeta">Ready</span>
+          </div>
+
+          <pre class="output-box" id="outputBox">// Output will appear here...</pre>
+        </section>
+
+        <section class="panel" aria-label="Custom Code and Assertion Sandbox">
+          <h2>Custom Code &amp; Test Sandbox</h2>
+          <p style="margin:0 0 10px;color:var(--muted);font-size:0.86rem;">
+            Write your own JavaScript using <code>sd</code> (the StrideDash namespace) and click <strong>Run Custom Code</strong>, or run the built-in browser test suite.
+          </p>
+          <textarea id="customCode" style="min-height:110px;">const users = [
+  { name: 'Ada', role: 'admin', score: 95 },
+  { name: 'Linus', role: 'dev', score: 88 },
+  { name: 'Grace', role: 'admin', score: 99 }
+];
+
+const grouped = sd.groupBy(users, 'role');
+const topAdmins = sd.orderBy(grouped.admin, ['score'], ['desc']);
+const cleaned = sd.prune({ ok: true, empty: '', nil: null, tags: ['ts', ''] });
+
+return { topAdmins, cleaned, slug: sd.slugify('StrideDash by heXCXms!') };</textarea>
+          <div class="row-actions">
+            <button class="btn btn-primary" id="runCustomBtn" type="button">Run Custom Code</button>
+            <button class="btn" id="runSuiteBtn" type="button">Run Browser Test Suite</button>
+            <span class="meta-line" id="customMeta"></span>
+          </div>
+          <pre class="output-box" id="customOutput">// Custom code output appears here...</pre>
+          <div class="test-list" id="suiteResults"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <div>Built with 0 dependencies by <a href="https://github.com/heXCXms" target="_blank" rel="noopener">heXCXms</a> · Contact: <a href="mailto:msuthar.work@gmail.com">msuthar.work@gmail.com</a> · MIT License</div>
+      <div>Install: <code>npm install stridedash</code></div>
+    </footer>
+  </div>
+
+  <script src="./stridedash.browser.js"></script>
+  <script>
+    (function () {
+      const sd = window.StrideDash;
+      const EXAMPLES = [
+        { name: 'chunk', cat: 'array', isNew: false, desc: 'Splits an array into groups of the given size.', sig: 'chunk(array, size)', args: ['["a", "b", "c", "d", "e"]', '2'] },
+        { name: 'uniqBy', cat: 'array', isNew: false, desc: 'Deduplicates an array by an iteratee function or property name.', sig: 'uniqBy(array, iteratee)', args: ['[{"id":1,"n":"a"},{"id":2,"n":"b"},{"id":1,"n":"dup"}]', '"id"'] },
+        { name: 'difference', cat: 'array', isNew: false, desc: 'Returns elements in the first array not present in the other arrays.', sig: 'difference(array, ...values)', args: ['[1, 2, 3, 4]', '[2, 4]'] },
+        { name: 'toggle', cat: 'array', isNew: true, desc: 'Immutably adds an item if absent or removes it if present.', sig: 'toggle(array, item, by?)', args: ['["angular", "ts", "vite"]', '"ts"'] },
+        { name: 'move', cat: 'array', isNew: true, desc: 'Immutably moves an item from one index to another.', sig: 'move(array, fromIndex, toIndex)', args: ['["first", "second", "third", "fourth"]', '0', '2'] },
+        { name: 'paginate', cat: 'array', isNew: true, desc: 'Slices an array into a page with pagination metadata.', sig: 'paginate(array, page, pageSize)', args: ['[1,2,3,4,5,6,7,8,9,10]', '2', '3'] },
+        { name: 'groupBy', cat: 'collection', isNew: false, desc: 'Groups collection items by an iteratee or property name.', sig: 'groupBy(collection, iteratee)', args: ['[{"role":"dev","n":"A"},{"role":"qa","n":"B"},{"role":"dev","n":"C"}]', '"role"'] },
+        { name: 'orderBy', cat: 'collection', isNew: false, desc: 'Sorts collection items by multiple keys and directions.', sig: 'orderBy(collection, iteratees, orders)', args: ['[{"name":"b","age":30},{"name":"a","age":30},{"name":"c","age":20}]', '["age","name"]', '["asc","desc"]'] },
+        { name: 'partition', cat: 'collection', isNew: false, desc: 'Splits collection into [matching, nonMatching] tuples.', sig: 'partition(collection, predicate)', args: ['[{"n":"A","ok":true},{"n":"B","ok":false},{"n":"C","ok":true}]', '"ok"'] },
+        { name: 'get', cat: 'object', isNew: false, desc: 'Safely reads a nested property path with optional fallback.', sig: 'get(object, path, defaultValue?)', args: ['{"user":{"profile":{"email":"msuthar.work@gmail.com"}}}', '"user.profile.email"', '"none"'] },
+        { name: 'pick', cat: 'object', isNew: false, desc: 'Creates an object composed of the picked object properties.', sig: 'pick(object, paths)', args: ['{"a":1,"b":2,"c":3}', '["a", "c"]'] },
+        { name: 'omit', cat: 'object', isNew: false, desc: 'Creates an object omitting specified properties.', sig: 'omit(object, paths)', args: ['{"a":1,"password":"secret","role":"admin"}', '["password"]'] },
+        { name: 'merge', cat: 'object', isNew: false, desc: 'Deeply merges source objects into target (prototype-pollution safe).', sig: 'merge(target, ...sources)', args: ['{"theme":{"mode":"dark","a":1}}', '{"theme":{"b":2}}'] },
+        { name: 'diff', cat: 'object', isNew: true, desc: 'Computes deep structural differences: { added, removed, changed }.', sig: 'diff(objA, objB)', args: ['{"v":1,"keep":true,"old":9}', '{"v":2,"keep":true,"added":"hi"}'] },
+        { name: 'prune', cat: 'object', isNew: true, desc: 'Recursively strips null, undefined, empty strings, and empty containers.', sig: 'prune(value)', args: ['{"name":"heXCXms","bio":"","empty":{},"tags":["js",null,""]}'] },
+        { name: 'flattenObject', cat: 'object', isNew: true, desc: 'Flattens nested objects into dot-notation key/value maps.', sig: 'flattenObject(object)', args: ['{"app":{"name":"StrideDash","meta":{"license":"MIT"}}}'] },
+        { name: 'unflattenObject', cat: 'object', isNew: true, desc: 'Expands dot-notation keys back into a nested object safely.', sig: 'unflattenObject(object)', args: ['{"app.name":"StrideDash","app.meta.license":"MIT"}'] },
+        { name: 'camelCase', cat: 'string', isNew: false, desc: 'Converts any string to camelCase.', sig: 'camelCase(str)', args: ['"__vertex_ng_design_system__"'] },
+        { name: 'kebabCase', cat: 'string', isNew: false, desc: 'Converts any string to kebab-case.', sig: 'kebabCase(str)', args: ['"StrideDash Utility Library"'] },
+        { name: 'slugify', cat: 'string', isNew: true, desc: 'Converts text into a clean URL-safe slug.', sig: 'slugify(str, separator?)', args: ['"  Hello, World! StrideDash 2026  "'] },
+        { name: 'mask', cat: 'string', isNew: true, desc: 'Masks sensitive strings while preserving start/end characters.', sig: 'mask(str, options?)', args: ['"9876543210"', '{"start":2,"end":2,"char":"*"}'] },
+        { name: 'formatBytes', cat: 'string', isNew: true, desc: 'Formats byte sizes into human-readable units.', sig: 'formatBytes(bytes, decimals?)', args: ['15497', '2'] },
+        { name: 'stripHtml', cat: 'string', isNew: true, desc: 'Strips HTML tags from a string cleanly.', sig: 'stripHtml(html)', args: ['"<h1>StrideDash</h1> <p>Zero dependencies</p>"'] },
+        { name: 'cloneDeep', cat: 'lang', isNew: false, desc: 'Deeply clones objects, arrays, Maps, Sets, Dates, RegExps & circular refs.', sig: 'cloneDeep(value)', args: ['{"a":[1,2],"nested":{"ok":true}}'] },
+        { name: 'isEqual', cat: 'lang', isNew: false, desc: 'Deep structural equality comparison across nested values.', sig: 'isEqual(a, b)', args: ['{"x":[1,2],"y":{"z":3}}', '{"x":[1,2],"y":{"z":3}}'] },
+        { name: 'safeJsonParse', cat: 'lang', isNew: true, desc: 'Parses JSON without throwing, returning fallback on error.', sig: 'safeJsonParse(str, fallback)', args: ['"{invalid json}"', '{"ok":false}'] },
+        { name: 'retry', cat: 'async', isNew: true, desc: 'Retries an async task with configurable attempts and backoff.', sig: 'await retry(fn, options)', args: ['(() => { window.__r = (window.__r || 0) + 1; if (window.__r < 2) throw new Error("retry"); return "Succeeded on attempt " + window.__r; })', '{"attempts":3,"delay":30,"backoff":1}'] },
+        { name: 'pMap', cat: 'async', isNew: true, desc: 'Maps over items asynchronously with bounded concurrency.', sig: 'await pMap(items, mapper, options)', args: ['[10, 20, 30, 40]', 'async (n) => n * 2', '{"concurrency":2}'] },
+        { name: 'tryCatch', cat: 'async', isNew: true, desc: 'Returns a Go-style [error, data] tuple for sync or async calls.', sig: 'await tryCatch(fnOrPromise)', args: ['async () => ({ status: "ok", time: Date.now() })'] },
+        { name: 'median', cat: 'math', isNew: true, desc: 'Computes the statistical median of a numeric array.', sig: 'median(array)', args: ['[10, 2, 4, 100, 8]'] },
+        { name: 'percent', cat: 'math', isNew: true, desc: 'Calculates percentage safely (returns 0 when total is 0).', sig: 'percent(part, total, decimals?)', args: ['15140', '24576', '1'] },
+        { name: 'clamp', cat: 'number', isNew: false, desc: 'Clamps a number within inclusive lower and upper bounds.', sig: 'clamp(number, lower, upper)', args: ['120', '0', '100'] },
+        { name: 'formatDuration', cat: 'date', isNew: true, desc: 'Formats milliseconds into compact readable duration.', sig: 'formatDuration(ms)', args: ['3725000'] },
+        { name: 'parseQuery', cat: 'util', isNew: true, desc: 'Parses URL query parameters into a plain object.', sig: 'parseQuery(urlOrSearch)', args: ['"https://hexcxms.github.io/stridedash/?q=lodash&tag=js&tag=ts"'] },
+        { name: 'buildQuery', cat: 'util', isNew: true, desc: 'Serializes an object into a URL query string, skipping null/undefined.', sig: 'buildQuery(params)', args: ['{"q":"stridedash","page":1,"empty":null}'] },
+        { name: 'pipe', cat: 'seq', isNew: true, desc: 'Tree-shakable functional pipeline replacing heavy _.chain().', sig: 'pipe(value, ...fns)', args: ['[1, 2, 2, 3, 4, 4]', '(a) => sd.uniq(a)', '(a) => sd.chunk(a, 2)'] }
+      ];
+
+      // Add remaining exported method names automatically so users can discover all functions
+      const known = new Set(EXAMPLES.map((e) => e.name));
+      for (const key of Object.keys(sd).sort()) {
+        if (key === 'VERSION' || known.has(key)) continue;
+        EXAMPLES.push({
+          name: key,
+          cat: 'all-api',
+          isNew: false,
+          desc: `StrideDash exported function "${key}". Enter valid JS arguments below to test it live.`,
+          sig: `${key}(...args)`,
+          args: ['[1, 2, 3]']
+        });
+      }
+
+      const categories = ['all', 'new', 'array', 'collection', 'object', 'string', 'lang', 'async', 'math', 'number', 'date', 'util', 'seq', 'all-api'];
+      let activeCat = 'all';
+      let activeExample = EXAMPLES[0];
+
+      const searchBox = document.getElementById('searchBox');
+      const catChips = document.getElementById('catChips');
+      const methodList = document.getElementById('methodList');
+      const countLabel = document.getElementById('countLabel');
+      const fnTitle = document.getElementById('fnTitle');
+      const fnBadge = document.getElementById('fnBadge');
+      const fnDesc = document.getElementById('fnDesc');
+      const fnSig = document.getElementById('fnSig');
+      const argsContainer = document.getElementById('argsContainer');
+      const outputBox = document.getElementById('outputBox');
+      const runMeta = document.getElementById('runMeta');
+
+      document.getElementById('themeBtn').addEventListener('click', () => {
+        document.body.classList.toggle('light');
+      });
+
+      function parseInput(raw) {
+        const trimmed = raw.trim();
+        if (!trimmed) return undefined;
+        try {
+          return JSON.parse(trimmed);
+        } catch {
+          return new Function('sd', `return (${trimmed});`)(sd);
+        }
+      }
+
+      function formatValue(val) {
+        if (val === undefined) return 'undefined';
+        if (val instanceof Map) return `Map(${val.size}) ` + JSON.stringify(Object.fromEntries(val), null, 2);
+        if (val instanceof Set) return `Set(${val.size}) ` + JSON.stringify(Array.from(val), null, 2);
+        if (typeof val === 'function') return val.toString();
+        return JSON.stringify(val, null, 2);
+      }
+
+      function renderChips() {
+        catChips.innerHTML = '';
+        for (const cat of categories) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip' + (activeCat === cat ? ' active' : '');
+          btn.textContent = cat === 'new' ? 'NEW Unique' : cat;
+          btn.addEventListener('click', () => {
+            activeCat = cat;
+            renderChips();
+            renderList();
+          });
+          catChips.appendChild(btn);
+        }
+      }
+
+      function renderList() {
+        const q = searchBox.value.trim().toLowerCase();
+        const filtered = EXAMPLES.filter((item) => {
+          const catOk = activeCat === 'all' ? true : activeCat === 'new' ? item.isNew : item.cat === activeCat;
+          const qOk = !q || item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
+          return catOk && qOk;
+        });
+        countLabel.textContent = filtered.length;
+        methodList.innerHTML = '';
+        for (const item of filtered) {
+          const row = document.createElement('div');
+          row.className = 'method-item' + (activeExample.name === item.name ? ' active' : '');
+          row.innerHTML = `<span>${item.name}</span><span class="badge ${item.isNew ? 'badge-new' : 'badge-cat'}">${item.isNew ? 'NEW' : item.cat}</span>`;
+          row.addEventListener('click', () => selectExample(item));
+          methodList.appendChild(row);
+        }
+      }
+
+      function selectExample(item) {
+        activeExample = item;
+        fnTitle.textContent = `sd.${item.name}()`;
+        fnBadge.textContent = item.isNew ? 'NEW UNIQUE' : item.cat.toUpperCase();
+        fnBadge.className = 'badge ' + (item.isNew ? 'badge-new' : 'badge-cat');
+        fnDesc.textContent = item.desc;
+        fnSig.textContent = item.sig;
+        argsContainer.innerHTML = '';
+        item.args.forEach((argVal, idx) => {
+          const wrap = document.createElement('div');
+          wrap.innerHTML = `<label class="arg-label" for="arg-${idx}">Argument ${idx + 1} (JSON or JS expression)</label>`;
+          const ta = document.createElement('textarea');
+          ta.id = `arg-${idx}`;
+          ta.value = argVal;
+          wrap.appendChild(ta);
+          argsContainer.appendChild(wrap);
+        });
+        renderList();
+        runActive();
+      }
+
+      async function runActive() {
+        const inputs = Array.from(argsContainer.querySelectorAll('textarea'));
+        const t0 = performance.now();
+        try {
+          window.__r = 0;
+          const parsedArgs = inputs.map((el) => parseInput(el.value));
+          const result = await sd[activeExample.name](...parsedArgs);
+          const ms = (performance.now() - t0).toFixed(3);
+          outputBox.textContent = formatValue(result);
+          runMeta.textContent = `Type: ${Array.isArray(result) ? 'array' : typeof result} · ${ms} ms`;
+        } catch (err) {
+          outputBox.textContent = `Error: ${err && err.message ? err.message : String(err)}`;
+          runMeta.textContent = 'Error';
+        }
+      }
+
+      document.getElementById('runBtn').addEventListener('click', runActive);
+      document.getElementById('resetBtn').addEventListener('click', () => selectExample(activeExample));
+      searchBox.addEventListener('input', renderList);
+
+      document.getElementById('runCustomBtn').addEventListener('click', async () => {
+        const code = document.getElementById('customCode').value;
+        const outEl = document.getElementById('customOutput');
+        const metaEl = document.getElementById('customMeta');
+        const t0 = performance.now();
+        try {
+          const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
+          const fn = new AsyncFn('sd', code);
+          const result = await fn(sd);
+          outEl.textContent = formatValue(result);
+          metaEl.textContent = `Executed in ${(performance.now() - t0).toFixed(3)} ms`;
+        } catch (err) {
+          outEl.textContent = `Error: ${err && err.message ? err.message : String(err)}`;
+          metaEl.textContent = 'Error';
+        }
+      });
+
+      document.getElementById('runSuiteBtn').addEventListener('click', async () => {
+        const container = document.getElementById('suiteResults');
+        container.innerHTML = '';
+        const cases = [
+          ['chunk([1,2,3,4], 2)', () => JSON.stringify(sd.chunk([1, 2, 3, 4], 2)) === '[[1,2],[3,4]]'],
+          ['toggle(["a","b"], "b")', () => JSON.stringify(sd.toggle(['a', 'b'], 'b')) === '["a"]'],
+          ['move(["a","b","c"], 0, 2)', () => JSON.stringify(sd.move(['a', 'b', 'c'], 0, 2)) === '["b","c","a"]'],
+          ['diff({a:1},{a:2,b:3})', () => sd.diff({ a: 1 }, { a: 2, b: 3 }).added.b === 3],
+          ['prune({a:1,b:"",c:null})', () => JSON.stringify(sd.prune({ a: 1, b: '', c: null })) === '{"a":1}'],
+          ['slugify("Hello World!")', () => sd.slugify('Hello World!') === 'hello-world'],
+          ['mask("9876543210")', () => sd.mask('9876543210') === '98******10'],
+          ['Prototype pollution guard', () => { const o = {}; sd.set(o, '__proto__.x', 1); return ({}).x === undefined; }],
+          ['retry() async backoff', async () => { let n = 0; const v = await sd.retry(() => { if (++n < 2) throw new Error('x'); return 'ok'; }, { delay: 5 }); return v === 'ok'; }],
+          ['tryCatch() tuple', async () => { const [e, d] = await sd.tryCatch(async () => 42); return e === null && d === 42; }]
+        ];
+        for (const [label, fn] of cases) {
+          let ok = false;
+          try { ok = Boolean(await fn()); } catch { ok = false; }
+          const row = document.createElement('div');
+          row.className = 'test-row';
+          row.innerHTML = `<span>${label}</span><span class="${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'}</span>`;
+          container.appendChild(row);
+        }
+      });
+
+      renderChips();
+      selectExample(EXAMPLES[0]);
+    })();
+  </script>
+</body>
+</html>

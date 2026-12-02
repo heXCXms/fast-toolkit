@@ -1,0 +1,129 @@
+{
+  "name": "stridedash",
+  "version": "1.0.0",
+  "description": "StrideDash — Zero-dependency, ultra-lightweight, tree-shakable, prototype-pollution-safe modern JavaScript & TypeScript Lodash alternative with async, diff, prune, pipe, and UI state utilities.",
+  "keywords": [
+    "stridedash",
+    "lodash",
+    "lodash-alternative",
+    "underscore",
+    "utils",
+    "utility-library",
+    "javascript-utilities",
+    "typescript-utilities",
+    "lightweight",
+    "zero-dependency",
+    "tree-shaking",
+    "esm",
+    "async",
+    "debounce",
+    "throttle",
+    "clonedeep",
+    "deep-merge",
+    "immutable",
+    "functional"
+  ],
+  "homepage": "https://hexcxms.github.io/stridedash/",
+  "bugs": {
+    "url": "https://github.com/heXCXms/stridedash/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/heXCXms/stridedash.git"
+  },
+  "author": {
+    "name": "heXCXms",
+    "email": "msuthar.work@gmail.com",
+    "url": "https://github.com/heXCXms"
+  },
+  "funding": {
+    "type": "buymeacoffee",
+    "url": "https://www.buymeacoffee.com/msuthar"
+  },
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/stridedash.cjs",
+  "module": "./dist/index.js",
+  "browser": "./dist/stridedash.browser.js",
+  "unpkg": "./dist/stridedash.browser.js",
+  "jsdelivr": "./dist/stridedash.browser.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/stridedash.cjs"
+    },
+    "./array": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/array.js"
+    },
+    "./collection": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/collection.js"
+    },
+    "./object": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/object.js"
+    },
+    "./string": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/string.js"
+    },
+    "./lang": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/lang.js"
+    },
+    "./function": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/function.js"
+    },
+    "./async": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/async.js"
+    },
+    "./math": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/math.js"
+    },
+    "./number": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/number.js"
+    },
+    "./date": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/date.js"
+    },
+    "./util": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/util.js"
+    },
+    "./seq": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/seq.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "types",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test test/*.test.mjs",
+    "bench": "node scripts/build.mjs --quiet && node test/benchmark.mjs",
+    "size": "node scripts/build.mjs --report",
+    "example": "node scripts/serve.mjs",
+    "deploy:hosting": "npx -y firebase-tools@latest deploy --only hosting",
+    "prepublishOnly": "npm run test"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
