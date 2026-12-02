@@ -1,7 +1,11 @@
+# Source TypeScript
+*.ts linguist-language=TypeScript
+*.ts linguist-detectable=true
+
+# Exclude all generated/browser/script JS & HTML from GitHub language bar
+*.js linguist-generated=true
+*.cjs linguist-generated=true
+*.mjs linguist-detectable=false
+*.html linguist-detectable=false
 dist/** linguist-generated=true
 docs/cdn/** linguist-generated=true
-docs/fast-toolkit.browser.js linguist-generated=true
-docs/*.html linguist-detectable=false
-examples/*.html linguist-detectable=false
-scripts/*.mjs linguist-detectable=false
-test/*.mjs linguist-detectable=false

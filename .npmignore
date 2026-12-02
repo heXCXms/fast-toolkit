@@ -1,0 +1,12 @@
+.agent/
+.github/
+.firebase/
+docs/
+examples/
+scripts/
+src/
+test/
+AGENTS.md
+firebase.json
+tsconfig.json
+.gitattributes
