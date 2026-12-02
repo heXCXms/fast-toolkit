@@ -240,10 +240,18 @@ for(const[k,c]of counts)if(c===1)out.push(values.get(k));
 return out;
 }
 export function zip(...arrays){
-if(!arrays.length)return[];
-const maxLen=Math.max(...arrays.map((a)=>(Array.isArray(a)?a.length:0)));
+const cols=arrays.length;
+if(!cols)return[];
+let maxLen=0;
+for(let c=0;c<cols;c++){
+if(Array.isArray(arrays[c])&&arrays[c].length>maxLen)maxLen=arrays[c].length;
+}
 const out=new Array(maxLen);
-for(let i=0;i<maxLen;i++)out[i]=arrays.map((a)=>(Array.isArray(a)?a[i]:undefined));
+for(let i=0;i<maxLen;i++){
+const row=new Array(cols);
+for(let c=0;c<cols;c++)row[c]=Array.isArray(arrays[c])?arrays[c][i]:undefined;
+out[i]=row;
+}
 return out;
 }
 export const unzip=(arr)=>(Array.isArray(arr)&&arr.length?zip(...arr):[]);

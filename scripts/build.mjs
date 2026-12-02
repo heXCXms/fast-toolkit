@@ -219,32 +219,32 @@ fs.writeFileSync(path.join(DIST, 'index.js'), indexMin + '\n');
 
 const exportList = Array.from(allExports);
 const coreBody = compactJS(
-  `${bundleParts.join('\n')}\nconst VERSION = '1.0.0';\nconst sd = { ${exportList.join(', ')} };`
+  `${bundleParts.join('\n')}\nconst VERSION = '1.0.0';\nconst ft = { ${exportList.join(', ')} };`
 );
 
-const esmBundle = `${coreBody}\nexport { ${exportList.join(', ')} };\nexport default sd;\n`;
-const cjsBundle = `'use strict';\n${coreBody}\nmodule.exports = sd;\nmodule.exports.default = sd;\n`;
-const browserBundle = `(function(g){'use strict';\n${coreBody}\ng.StrideDash = sd;\ng._sd = sd;\n})(typeof globalThis!=='undefined'?globalThis:window);\n`;
+const esmBundle = `${coreBody}\nexport { ${exportList.join(', ')} };\nexport default ft;\n`;
+const cjsBundle = `'use strict';\n${coreBody}\nmodule.exports = ft;\nmodule.exports.default = ft;\n`;
+const browserBundle = `(function(g){'use strict';\n${coreBody}\ng.FastToolkit = ft;\ng._ft = ft;\n})(typeof globalThis!=='undefined'?globalThis:window);\n`;
 
 // Validate JS syntax via vm.Script for CJS & Browser bundles
-new vm.Script(cjsBundle, { filename: 'stridedash.cjs' });
-new vm.Script(browserBundle, { filename: 'stridedash.browser.js' });
+new vm.Script(cjsBundle, { filename: 'fast-toolkit.cjs' });
+new vm.Script(browserBundle, { filename: 'fast-toolkit.browser.js' });
 
-fs.writeFileSync(path.join(DIST, 'stridedash.bundle.js'), esmBundle);
-fs.writeFileSync(path.join(DIST, 'stridedash.min.js'), esmBundle);
-fs.writeFileSync(path.join(DIST, 'stridedash.cjs'), cjsBundle);
-fs.writeFileSync(path.join(DIST, 'stridedash.browser.js'), browserBundle);
-fs.writeFileSync(path.join(DOCS, 'stridedash.browser.js'), browserBundle);
+fs.writeFileSync(path.join(DIST, 'fast-toolkit.bundle.js'), esmBundle);
+fs.writeFileSync(path.join(DIST, 'fast-toolkit.min.js'), esmBundle);
+fs.writeFileSync(path.join(DIST, 'fast-toolkit.cjs'), cjsBundle);
+fs.writeFileSync(path.join(DIST, 'fast-toolkit.browser.js'), browserBundle);
+fs.writeFileSync(path.join(DOCS, 'fast-toolkit.browser.js'), browserBundle);
 fs.mkdirSync(path.join(DOCS, 'cdn'), { recursive: true });
-fs.writeFileSync(path.join(DOCS, 'cdn', 'stridedash.min.js'), browserBundle);
-fs.writeFileSync(path.join(DOCS, 'cdn', 'stridedash.esm.js'), esmBundle);
+fs.writeFileSync(path.join(DOCS, 'cdn', 'fast-toolkit.min.js'), browserBundle);
+fs.writeFileSync(path.join(DOCS, 'cdn', 'fast-toolkit.esm.js'), esmBundle);
 
 const totalMin = Buffer.byteLength(esmBundle);
 const totalGzip = zlib.gzipSync(esmBundle, { level: 9 }).length;
 
 if (process.argv.includes('--report') || !process.argv.includes('--quiet')) {
-  console.log('\nStrideDash Build Summary');
-  console.log('========================');
+  console.log('\nfast-toolkit Build Summary');
+  console.log('==========================');
   for (const s of stats) {
     console.log(
       `${s.module.padEnd(14)} raw: ${String(s.rawBytes).padStart(6)} B | min: ${String(s.minBytes).padStart(5)} B | gzip: ${String(s.gzipBytes).padStart(5)} B`

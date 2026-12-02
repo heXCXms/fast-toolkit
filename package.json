@@ -1,16 +1,21 @@
 {
-  "name": "stridedash",
+  "name": "fast-toolkit",
   "version": "1.0.0",
-  "description": "StrideDash — Zero-dependency, ultra-lightweight, tree-shakable, prototype-pollution-safe modern JavaScript & TypeScript Lodash alternative with async, diff, prune, pipe, and UI state utilities.",
+  "description": "FastToolkit — High-performance, TypeScript-first, zero-dependency, tree-shakable modern JavaScript & TypeScript utility library. Smaller and faster than Lodash, with async concurrency, deep diff, prune, pipe, and UI state helpers.",
   "keywords": [
-    "stridedash",
+    "fast-toolkit",
+    "typescript",
+    "ts",
+    "type-safe",
     "lodash",
     "lodash-alternative",
+    "es-toolkit",
     "underscore",
     "utils",
     "utility-library",
     "javascript-utilities",
     "typescript-utilities",
+    "high-performance",
     "lightweight",
     "zero-dependency",
     "tree-shaking",
@@ -23,13 +28,13 @@
     "immutable",
     "functional"
   ],
-  "homepage": "https://hexcxms.github.io/stridedash/",
+  "homepage": "https://hexcxms.github.io/fast-toolkit/",
   "bugs": {
-    "url": "https://github.com/heXCXms/stridedash/issues"
+    "url": "https://github.com/heXCXms/fast-toolkit/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/heXCXms/stridedash.git"
+    "url": "git+https://github.com/heXCXms/fast-toolkit.git"
   },
   "author": {
     "name": "heXCXms",
@@ -43,17 +48,17 @@
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/stridedash.cjs",
+  "main": "./dist/fast-toolkit.cjs",
   "module": "./dist/index.js",
-  "browser": "./dist/stridedash.browser.js",
-  "unpkg": "./dist/stridedash.browser.js",
-  "jsdelivr": "./dist/stridedash.browser.js",
+  "browser": "./dist/fast-toolkit.browser.js",
+  "unpkg": "./dist/fast-toolkit.browser.js",
+  "jsdelivr": "./dist/fast-toolkit.browser.js",
   "types": "./types/index.d.ts",
   "exports": {
     ".": {
       "types": "./types/index.d.ts",
       "import": "./dist/index.js",
-      "require": "./dist/stridedash.cjs"
+      "require": "./dist/fast-toolkit.cjs"
     },
     "./array": {
       "types": "./types/index.d.ts",
@@ -120,7 +125,7 @@
     "bench": "node scripts/build.mjs --quiet && node test/benchmark.mjs",
     "size": "node scripts/build.mjs --report",
     "example": "node scripts/serve.mjs",
-    "deploy:hosting": "npx -y firebase-tools@latest deploy --only hosting",
+    "deploy:hosting": "npx.cmd -y firebase-tools@latest deploy --only hosting",
     "prepublishOnly": "npm run test"
   },
   "publishConfig": {

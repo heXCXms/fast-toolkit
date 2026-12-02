@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://hexcxms.github.io/stridedash/sitemap.xml
+Sitemap: https://hexcxms.github.io/fast-toolkit/sitemap.xml

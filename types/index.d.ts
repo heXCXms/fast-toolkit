@@ -401,5 +401,5 @@ export function chain<T>(value: T): {
   toJSON(): T;
 };
 
-declare const sd: Record<string, any> & { VERSION: string };
-export default sd;
+declare const ft: Record<string, any> & { VERSION: string };
+export default ft;

@@ -1,6 +1,13 @@
 const HTML_ESCAPE={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const HTML_UNESCAPE={'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'",'&#x27;':"'"};
 const WORD_RE=/[A-Z]{2,}(?=[A-Z][a-z]+[0-9]*|\b)|[A-Z]?[a-z]+[0-9]*|[A-Z]+|[0-9]+/g;
+const DEBURR_RE=/[\u0300-\u036f]/g;
+const HTML_ESC_RE=/[&<>"']/g;
+const HTML_UNESC_RE=/&(amp|lt|gt|quot|#39|#x27);/g;
+const REGEXP_ESC_RE=/[\\^$.*+?()[\]{}|]/g;
+const SLUG_NON_ALNUM_RE=/[^a-z0-9]+/g;
+const HTML_TAG_RE=/<[^>]*>/g;
+const WHITESPACE_RE=/\s+/;
 export const words=(str='',pattern)=>{
 const s=str==null?'':String(str);
 return s.match(pattern||WORD_RE)||[];
@@ -27,12 +34,12 @@ export const lowerCase=(str='')=>words(deburr(str)).map((w)=>w.toLowerCase()).jo
 export const upperCase=(str='')=>words(deburr(str)).map((w)=>w.toUpperCase()).join(' ');
 export const startCase=(str='')=>words(deburr(str)).map(upperFirst).join(' ');
 export const deburr=(str='')=>
-(str==null?'':String(str)).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+(str==null?'':String(str)).normalize('NFD').replace(DEBURR_RE,'');
 export const endsWith=(str='',target='',pos)=>String(str).endsWith(target,pos);
 export const startsWith=(str='',target='',pos=0)=>String(str).startsWith(target,pos);
-export const escape=(str='')=>String(str??'').replace(/[&<>"']/g,(c)=>HTML_ESCAPE[c]);
-export const unescape=(str='')=>String(str??'').replace(/&(amp|lt|gt|quot|#39|#x27);/g,(m)=>HTML_UNESCAPE[m]);
-export const escapeRegExp=(str='')=>String(str??'').replace(/[\\^$.*+?()[\]{}|]/g,'\\$&');
+export const escape=(str='')=>String(str??'').replace(HTML_ESC_RE,(c)=>HTML_ESCAPE[c]);
+export const unescape=(str='')=>String(str??'').replace(HTML_UNESC_RE,(m)=>HTML_UNESCAPE[m]);
+export const escapeRegExp=(str='')=>String(str??'').replace(REGEXP_ESC_RE,'\\$&');
 export function pad(str='',length=0,chars=' '){
 const s=String(str??'');
 if(s.length>=length||!chars)return s;
@@ -75,11 +82,10 @@ if(idx>-1)slice=slice.slice(0,idx);
 return slice+omission;
 }
 export function slugify(str='',separator='-'){
-return deburr(str)
-.toLowerCase()
-.trim()
-.replace(/[^a-z0-9]+/g,separator)
-.replace(new RegExp(`^${escapeRegExp(separator)}+|${escapeRegExp(separator)}+$`,'g'),'');
+const s=deburr(str).toLowerCase().trim().replace(SLUG_NON_ALNUM_RE,separator);
+if(separator==='-')return s.replace(/^-+|-+$/g,'');
+const esc=escapeRegExp(separator);
+return s.replace(new RegExp(`^${esc}+|${esc}+$`,'g'),'');
 }
 export function mask(str='',{start=2,end=2,char='*'}={}){
 const s=String(str??'');
@@ -90,10 +96,10 @@ return s.slice(0,start)+char.repeat(s.length-start-end)+(end>0?s.slice(-end):'')
 export function truncateWords(str='',maxWords=12,omission='...'){
 const s=String(str??'').trim();
 if(!s)return'';
-const list=s.split(/\s+/);
+const list=s.split(WHITESPACE_RE);
 return list.length<=maxWords?s:list.slice(0,Math.max(0,maxWords)).join(' ')+omission;
 }
-export const stripHtml=(str='')=>String(str??'').replace(/<[^>]*>/g,'').trim();
+export const stripHtml=(str='')=>String(str??'').replace(HTML_TAG_RE,'').trim();
 export function formatBytes(bytes,decimals=2){
 if(!Number.isFinite(bytes)||bytes===0)return'0 B';
 const sign=bytes<0?'-':'';

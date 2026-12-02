@@ -1,6 +1,13 @@
 const HTML_ESCAPE = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const HTML_UNESCAPE = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" };
 const WORD_RE = /[A-Z]{2,}(?=[A-Z][a-z]+[0-9]*|\b)|[A-Z]?[a-z]+[0-9]*|[A-Z]+|[0-9]+/g;
+const DEBURR_RE = /[\u0300-\u036f]/g;
+const HTML_ESC_RE = /[&<>"']/g;
+const HTML_UNESC_RE = /&(amp|lt|gt|quot|#39|#x27);/g;
+const REGEXP_ESC_RE = /[\\^$.*+?()[\]{}|]/g;
+const SLUG_NON_ALNUM_RE = /[^a-z0-9]+/g;
+const HTML_TAG_RE = /<[^>]*>/g;
+const WHITESPACE_RE = /\s+/;
 
 export const words = (str = '', pattern) => {
   const s = str == null ? '' : String(str);
@@ -34,14 +41,14 @@ export const upperCase = (str = '') => words(deburr(str)).map((w) => w.toUpperCa
 export const startCase = (str = '') => words(deburr(str)).map(upperFirst).join(' ');
 
 export const deburr = (str = '') =>
-  (str == null ? '' : String(str)).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  (str == null ? '' : String(str)).normalize('NFD').replace(DEBURR_RE, '');
 
 export const endsWith = (str = '', target = '', pos) => String(str).endsWith(target, pos);
 export const startsWith = (str = '', target = '', pos = 0) => String(str).startsWith(target, pos);
 
-export const escape = (str = '') => String(str ?? '').replace(/[&<>"']/g, (c) => HTML_ESCAPE[c]);
-export const unescape = (str = '') => String(str ?? '').replace(/&(amp|lt|gt|quot|#39|#x27);/g, (m) => HTML_UNESCAPE[m]);
-export const escapeRegExp = (str = '') => String(str ?? '').replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+export const escape = (str = '') => String(str ?? '').replace(HTML_ESC_RE, (c) => HTML_ESCAPE[c]);
+export const unescape = (str = '') => String(str ?? '').replace(HTML_UNESC_RE, (m) => HTML_UNESCAPE[m]);
+export const escapeRegExp = (str = '') => String(str ?? '').replace(REGEXP_ESC_RE, '\\$&');
 
 export function pad(str = '', length = 0, chars = ' ') {
   const s = String(str ?? '');
@@ -94,11 +101,10 @@ export function truncate(str = '', { length = 30, omission = '...', separator } 
 
 /** Converts any text into a clean, URL-safe slug (e.g. `"Hello, World! 2026"` -> `"hello-world-2026"`). */
 export function slugify(str = '', separator = '-') {
-  return deburr(str)
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, separator)
-    .replace(new RegExp(`^${escapeRegExp(separator)}+|${escapeRegExp(separator)}+$`, 'g'), '');
+  const s = deburr(str).toLowerCase().trim().replace(SLUG_NON_ALNUM_RE, separator);
+  if (separator === '-') return s.replace(/^-+|-+$/g, '');
+  const esc = escapeRegExp(separator);
+  return s.replace(new RegExp(`^${esc}+|${esc}+$`, 'g'), '');
 }
 
 /** Masks sensitive strings such as phone numbers, tokens, or IDs while keeping visible prefix/suffix characters. */
@@ -113,12 +119,12 @@ export function mask(str = '', { start = 2, end = 2, char = '*' } = {}) {
 export function truncateWords(str = '', maxWords = 12, omission = '...') {
   const s = String(str ?? '').trim();
   if (!s) return '';
-  const list = s.split(/\s+/);
+  const list = s.split(WHITESPACE_RE);
   return list.length <= maxWords ? s : list.slice(0, Math.max(0, maxWords)).join(' ') + omission;
 }
 
 /** Strips HTML tags from a string safely without DOM overhead. */
-export const stripHtml = (str = '') => String(str ?? '').replace(/<[^>]*>/g, '').trim();
+export const stripHtml = (str = '') => String(str ?? '').replace(HTML_TAG_RE, '').trim();
 
 /** Formats a byte count into a human-readable string (`"1.46 MB"`). */
 export function formatBytes(bytes, decimals = 2) {

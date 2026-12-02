@@ -1,5 +1,5 @@
 import { performance } from 'node:perf_hooks';
-import sd from '../dist/index.js';
+import ft from '../dist/index.js';
 
 function bench(name, iterations, fn) {
   for (let i = 0; i < 200; i++) fn(); // warmup JIT
@@ -15,16 +15,17 @@ const users = Array.from({ length: 200 }, (_, i) => ({ id: i, role: i % 4 === 0 
 const nested = { a: { b: { c: [1, 2, { d: 'hello' }] } }, tags: ['js', 'ts'] };
 const nestedB = { a: { b: { c: [1, 2, { d: 'hello' }] } }, tags: ['js', 'ts'] };
 
-console.log('\nStrideDash Micro-Benchmark (Node ' + process.version + ')');
+console.log('\nfast-toolkit Micro-Benchmark (Node ' + process.version + ')');
 console.log('===============================================================');
-bench('chunk(1000, 10)', 20000, () => sd.chunk(arr1000, 10));
-bench('uniqBy(200, "role")', 50000, () => sd.uniqBy(users, 'role'));
-bench('groupBy(200, "role")', 20000, () => sd.groupBy(users, 'role'));
-bench('orderBy(200, multi-key)', 5000, () => sd.orderBy(users, ['role', 'score'], ['asc', 'desc']));
-bench('cloneDeep(nested)', 50000, () => sd.cloneDeep(nested));
-bench('isEqual(nested, nestedB)', 50000, () => sd.isEqual(nested, nestedB));
-bench('get(nested, "a.b.c[2].d")', 200000, () => sd.get(nested, 'a.b.c[2].d'));
-bench('camelCase(str)', 100000, () => sd.camelCase('__stride_dash_fast_utils__'));
-bench('slugify(str)', 100000, () => sd.slugify('  Hello, World! StrideDash 2026  '));
-bench('prune(nested)', 50000, () => sd.prune({ a: 1, b: '', c: null, d: { e: '', f: [1, null] } }));
+bench('chunk(1000, 10)', 20000, () => ft.chunk(arr1000, 10));
+bench('uniqBy(200, "role")', 50000, () => ft.uniqBy(users, 'role'));
+bench('groupBy(200, "role")', 20000, () => ft.groupBy(users, 'role'));
+bench('orderBy(200, multi-key)', 5000, () => ft.orderBy(users, ['role', 'score'], ['asc', 'desc']));
+bench('cloneDeep(nested)', 50000, () => ft.cloneDeep(nested));
+bench('isEqual(nested, nestedB)', 50000, () => ft.isEqual(nested, nestedB));
+bench('get(nested, "a.b.c[2].d")', 200000, () => ft.get(nested, 'a.b.c[2].d'));
+bench('pick(obj, keys)', 100000, () => ft.pick({ a: 1, b: 2, c: 3, d: 4 }, ['a', 'c']));
+bench('camelCase(str)', 100000, () => ft.camelCase('__fast_toolkit_ts_utils__'));
+bench('slugify(str)', 100000, () => ft.slugify('  Hello, World! Fast Toolkit 2026  '));
+bench('prune(nested)', 50000, () => ft.prune({ a: 1, b: '', c: null, d: { e: '', f: [1, null] } }));
 console.log('');

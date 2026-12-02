@@ -26,7 +26,7 @@ export * from './seq.js';
 
 export const VERSION = '1.0.0';
 
-const sd = {
+const ft = {
   VERSION,
   ...array,
   ...collection,
@@ -42,4 +42,4 @@ const sd = {
   ...seq,
 };
 
-export default sd;
+export default ft;

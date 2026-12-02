@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StrideDash — Local Interactive Example &amp; Test Playground</title>
-  <script>
-    // Works seamlessly both locally (file://) and via npm run example
-  </script>
+  <title>fast-toolkit — Local Interactive Example &amp; Test Playground</title>
   <style>
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b0f17; color: #eef2ff; padding: 24px; }
     .box { max-width: 960px; margin: 0 auto; background: #121826; border: 1px solid #26324a; border-radius: 12px; padding: 20px; }
@@ -22,8 +19,8 @@
 </head>
 <body>
   <div class="box">
-    <h1>StrideDash — Pure HTML Example &amp; Input/Output Tester</h1>
-    <p style="color:#9aa7c2;">Zero-dependency pure browser example using <code>../dist/stridedash.browser.js</code> (works offline via <code>file://</code>). For the full docs site, open <a style="color:#38bdf8;" href="../docs/index.html">docs/index.html</a>.</p>
+    <h1>fast-toolkit — Pure HTML Example &amp; Input/Output Tester</h1>
+    <p style="color:#9aa7c2;">Zero-dependency pure browser example using <code>../dist/fast-toolkit.browser.js</code> (works offline via <code>file://</code>). For the full docs site, open <a style="color:#38bdf8;" href="../docs/index.html">docs/index.html</a>.</p>
 
     <div class="grid">
       <div>
@@ -60,21 +57,21 @@
     <pre id="out"></pre>
   </div>
 
-  <script src="../dist/stridedash.browser.js"></script>
+  <script src="../dist/fast-toolkit.browser.js"></script>
   <script>
-    const sd = window.StrideDash;
+    const ft = window.FastToolkit;
     const PRESETS = {
       chunk: ['[1, 2, 3, 4, 5, 6]', '2'],
       groupBy: ['[{"role":"admin","name":"Ada"},{"role":"dev","name":"Linus"}]', '"role"'],
       diff: ['{"a":1,"b":2}', '{"a":1,"b":3,"c":4}'],
-      prune: ['{"name":"StrideDash","empty":"","nil":null,"tags":["js",""]}', ''],
+      prune: ['{"name":"fast-toolkit","empty":"","nil":null,"tags":["ts",""]}', ''],
       toggle: ['["angular","ts","vite"]', '"ts"'],
       move: ['["a","b","c","d"]', '0, 2'],
-      slugify: ['"Hello World! StrideDash 2026"', ''],
+      slugify: ['"Hello World! Fast Toolkit 2026"', ''],
       mask: ['"9876543210"', '{"start":2,"end":2}'],
       paginate: ['[1,2,3,4,5,6,7]', '2, 3'],
       retry: ['async () => "Retried & succeeded!"', '{"attempts":2,"delay":10}'],
-      pipe: ['[1, 2, 2, 3, 4]', '(x) => sd.uniq(x), (x) => sd.chunk(x, 2)']
+      pipe: ['[1, 2, 2, 3, 4]', '(x) => ft.uniq(x), (x) => ft.chunk(x, 2)']
     };
 
     const fnSelect = document.getElementById('fnSelect');
@@ -85,13 +82,13 @@
     function parseArgs(raw) {
       const t = raw.trim();
       if (!t) return [];
-      return new Function('sd', `return [${t}];`)(sd);
+      return new Function('ft', `return [${t}];`)(ft);
     }
 
     async function run() {
       try {
         const args = [...parseArgs(arg1El.value), ...parseArgs(arg2El.value)];
-        const res = await sd[fnSelect.value](...args);
+        const res = await ft[fnSelect.value](...args);
         outEl.textContent = JSON.stringify(res, null, 2);
       } catch (e) {
         outEl.textContent = 'Error: ' + e.message;
@@ -108,11 +105,11 @@
     document.getElementById('runBtn').addEventListener('click', run);
     document.getElementById('testAllBtn').addEventListener('click', () => {
       const checks = [
-        sd.chunk([1, 2, 3, 4], 2).length === 2,
-        sd.slugify('StrideDash JS!') === 'stridedash-js',
-        sd.prune({ a: 1, b: '' }).b === undefined,
-        sd.diff({ a: 1 }, { a: 2 }).changed.a.to === 2,
-        sd.toggle(['a'], 'b').length === 2
+        ft.chunk([1, 2, 3, 4], 2).length === 2,
+        ft.slugify('Fast Toolkit JS!') === 'fast-toolkit-js',
+        ft.prune({ a: 1, b: '' }).b === undefined,
+        ft.diff({ a: 1 }, { a: 2 }).changed.a.to === 2,
+        ft.toggle(['a'], 'b').length === 2
       ];
       outEl.textContent = checks.every(Boolean)
         ? 'ALL 5 QUICK ASSERTIONS PASSED!'

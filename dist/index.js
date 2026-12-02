@@ -23,7 +23,7 @@ export*from'./date.js';
 export*from'./util.js';
 export*from'./seq.js';
 export const VERSION='1.0.0';
-const sd={
+const ft={
 VERSION,
 ...array,
 ...collection,
@@ -38,4 +38,4 @@ VERSION,
 ...util,
 ...seq,
 };
-export default sd;
+export default ft;

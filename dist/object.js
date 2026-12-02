@@ -184,10 +184,15 @@ export const merge=(target,...sources)=>mergeWith(target,...sources);
 export function pick(obj,...paths){
 const out={};
 if(obj==null)return out;
-for(const p of paths.flat()){
+const flat=paths.length===1&&Array.isArray(paths[0])?paths[0]:paths.flat();
+for(let i=0;i<flat.length;i++){
+const p=flat[i];
+if(typeof p==='string'&&!p.includes('.')&&!p.includes('[')){
+if(isSafeKey(p)&&p in Object(obj))out[p]=obj[p];
+continue;
+}
 const ks=toPath(p);
-if(!ks.length)continue;
-if(hasIn(obj,ks))baseSet(out,ks,baseGet(obj,ks));
+if(ks.length&&hasIn(obj,ks))baseSet(out,ks,baseGet(obj,ks));
 }
 return out;
 }

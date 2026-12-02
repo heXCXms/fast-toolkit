@@ -25,7 +25,12 @@ return res;
 }
 export function baseGet(obj,path,defaultValue){
 if(obj==null)return defaultValue;
-const keys=Array.isArray(path)?path:typeof path==='string'&&!/[.[\]]/.test(path)?[path]:toPath(path);
+if(typeof path==='string'&&!path.includes('.')&&!path.includes('[')){
+if(!isSafeKey(path))return defaultValue;
+const v=obj[path];
+return v===undefined?defaultValue:v;
+}
+const keys=Array.isArray(path)?path:toPath(path);
 let cur=obj;
 for(let i=0;i<keys.length;i++){
 if(cur==null)return defaultValue;
@@ -151,8 +156,12 @@ export function toIteratee(iter){
 if(iter==null)return(v)=>v;
 if(typeof iter==='function')return iter;
 if(typeof iter==='string'||typeof iter==='number'||typeof iter==='symbol'){
-const path=typeof iter==='string'&&!/[.[\]]/.test(iter)?null:toPath(iter);
-return(obj)=>(obj==null?undefined:path?baseGet(obj,path):isSafeKey(iter)?obj[iter]:undefined);
+const simple=typeof iter!=='string'||(!iter.includes('.')&&!iter.includes('['));
+if(simple){
+return isSafeKey(iter)?(obj)=>(obj==null?undefined:obj[iter]):()=>undefined;
+}
+const path=toPath(iter);
+return(obj)=>baseGet(obj,path);
 }
 if(Array.isArray(iter)){
 const[path,val]=iter;

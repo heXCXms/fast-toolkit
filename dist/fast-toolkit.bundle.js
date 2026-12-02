@@ -25,7 +25,12 @@ return res;
 }
 function baseGet(obj,path,defaultValue){
 if(obj==null)return defaultValue;
-const keys=Array.isArray(path)?path:typeof path==='string'&&!/[.[\]]/.test(path)?[path]:toPath(path);
+if(typeof path==='string'&&!path.includes('.')&&!path.includes('[')){
+if(!isSafeKey(path))return defaultValue;
+const v=obj[path];
+return v===undefined?defaultValue:v;
+}
+const keys=Array.isArray(path)?path:toPath(path);
 let cur=obj;
 for(let i=0;i<keys.length;i++){
 if(cur==null)return defaultValue;
@@ -151,8 +156,12 @@ function toIteratee(iter){
 if(iter==null)return(v)=>v;
 if(typeof iter==='function')return iter;
 if(typeof iter==='string'||typeof iter==='number'||typeof iter==='symbol'){
-const path=typeof iter==='string'&&!/[.[\]]/.test(iter)?null:toPath(iter);
-return(obj)=>(obj==null?undefined:path?baseGet(obj,path):isSafeKey(iter)?obj[iter]:undefined);
+const simple=typeof iter!=='string'||(!iter.includes('.')&&!iter.includes('['));
+if(simple){
+return isSafeKey(iter)?(obj)=>(obj==null?undefined:obj[iter]):()=>undefined;
+}
+const path=toPath(iter);
+return(obj)=>baseGet(obj,path);
 }
 if(Array.isArray(iter)){
 const[path,val]=iter;
@@ -588,10 +597,18 @@ for(const[k,c]of counts)if(c===1)out.push(values.get(k));
 return out;
 }
 function zip(...arrays){
-if(!arrays.length)return[];
-const maxLen=Math.max(...arrays.map((a)=>(Array.isArray(a)?a.length:0)));
+const cols=arrays.length;
+if(!cols)return[];
+let maxLen=0;
+for(let c=0;c<cols;c++){
+if(Array.isArray(arrays[c])&&arrays[c].length>maxLen)maxLen=arrays[c].length;
+}
 const out=new Array(maxLen);
-for(let i=0;i<maxLen;i++)out[i]=arrays.map((a)=>(Array.isArray(a)?a[i]:undefined));
+for(let i=0;i<maxLen;i++){
+const row=new Array(cols);
+for(let c=0;c<cols;c++)row[c]=Array.isArray(arrays[c])?arrays[c][i]:undefined;
+out[i]=row;
+}
 return out;
 }
 const unzip=(arr)=>(Array.isArray(arr)&&arr.length?zip(...arr):[]);
@@ -1067,10 +1084,15 @@ const merge=(target,...sources)=>mergeWith(target,...sources);
 function pick(obj,...paths){
 const out={};
 if(obj==null)return out;
-for(const p of paths.flat()){
+const flat=paths.length===1&&Array.isArray(paths[0])?paths[0]:paths.flat();
+for(let i=0;i<flat.length;i++){
+const p=flat[i];
+if(typeof p==='string'&&!p.includes('.')&&!p.includes('[')){
+if(isSafeKey(p)&&p in Object(obj))out[p]=obj[p];
+continue;
+}
 const ks=toPath(p);
-if(!ks.length)continue;
-if(hasIn(obj,ks))baseSet(out,ks,baseGet(obj,ks));
+if(ks.length&&hasIn(obj,ks))baseSet(out,ks,baseGet(obj,ks));
 }
 return out;
 }
@@ -1215,6 +1237,13 @@ return obj;
 const HTML_ESCAPE={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const HTML_UNESCAPE={'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'",'&#x27;':"'"};
 const WORD_RE=/[A-Z]{2,}(?=[A-Z][a-z]+[0-9]*|\b)|[A-Z]?[a-z]+[0-9]*|[A-Z]+|[0-9]+/g;
+const DEBURR_RE=/[\u0300-\u036f]/g;
+const HTML_ESC_RE=/[&<>"']/g;
+const HTML_UNESC_RE=/&(amp|lt|gt|quot|#39|#x27);/g;
+const REGEXP_ESC_RE=/[\\^$.*+?()[\]{}|]/g;
+const SLUG_NON_ALNUM_RE=/[^a-z0-9]+/g;
+const HTML_TAG_RE=/<[^>]*>/g;
+const WHITESPACE_RE=/\s+/;
 const words=(str='',pattern)=>{
 const s=str==null?'':String(str);
 return s.match(pattern||WORD_RE)||[];
@@ -1241,12 +1270,12 @@ const lowerCase=(str='')=>words(deburr(str)).map((w)=>w.toLowerCase()).join(' ')
 const upperCase=(str='')=>words(deburr(str)).map((w)=>w.toUpperCase()).join(' ');
 const startCase=(str='')=>words(deburr(str)).map(upperFirst).join(' ');
 const deburr=(str='')=>
-(str==null?'':String(str)).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+(str==null?'':String(str)).normalize('NFD').replace(DEBURR_RE,'');
 const endsWith=(str='',target='',pos)=>String(str).endsWith(target,pos);
 const startsWith=(str='',target='',pos=0)=>String(str).startsWith(target,pos);
-const escape=(str='')=>String(str??'').replace(/[&<>"']/g,(c)=>HTML_ESCAPE[c]);
-const unescape=(str='')=>String(str??'').replace(/&(amp|lt|gt|quot|#39|#x27);/g,(m)=>HTML_UNESCAPE[m]);
-const escapeRegExp=(str='')=>String(str??'').replace(/[\\^$.*+?()[\]{}|]/g,'\\$&');
+const escape=(str='')=>String(str??'').replace(HTML_ESC_RE,(c)=>HTML_ESCAPE[c]);
+const unescape=(str='')=>String(str??'').replace(HTML_UNESC_RE,(m)=>HTML_UNESCAPE[m]);
+const escapeRegExp=(str='')=>String(str??'').replace(REGEXP_ESC_RE,'\\$&');
 function pad(str='',length=0,chars=' '){
 const s=String(str??'');
 if(s.length>=length||!chars)return s;
@@ -1289,11 +1318,10 @@ if(idx>-1)slice=slice.slice(0,idx);
 return slice+omission;
 }
 function slugify(str='',separator='-'){
-return deburr(str)
-.toLowerCase()
-.trim()
-.replace(/[^a-z0-9]+/g,separator)
-.replace(new RegExp(`^${escapeRegExp(separator)}+|${escapeRegExp(separator)}+$`,'g'),'');
+const s=deburr(str).toLowerCase().trim().replace(SLUG_NON_ALNUM_RE,separator);
+if(separator==='-')return s.replace(/^-+|-+$/g,'');
+const esc=escapeRegExp(separator);
+return s.replace(new RegExp(`^${esc}+|${esc}+$`,'g'),'');
 }
 function mask(str='',{start=2,end=2,char='*'}={}){
 const s=String(str??'');
@@ -1304,10 +1332,10 @@ return s.slice(0,start)+char.repeat(s.length-start-end)+(end>0?s.slice(-end):'')
 function truncateWords(str='',maxWords=12,omission='...'){
 const s=String(str??'').trim();
 if(!s)return'';
-const list=s.split(/\s+/);
+const list=s.split(WHITESPACE_RE);
 return list.length<=maxWords?s:list.slice(0,Math.max(0,maxWords)).join(' ')+omission;
 }
-const stripHtml=(str='')=>String(str??'').replace(/<[^>]*>/g,'').trim();
+const stripHtml=(str='')=>String(str??'').replace(HTML_TAG_RE,'').trim();
 function formatBytes(bytes,decimals=2){
 if(!Number.isFinite(bytes)||bytes===0)return'0 B';
 const sign=bytes<0?'-':'';
@@ -1845,6 +1873,6 @@ toJSON:()=>value,
 };
 }
 const VERSION='1.0.0';
-const sd={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,after,before,curry,curryRight,debounce,memoize,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,randomInt,formatDuration,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,thru};
+const ft={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,after,before,curry,curryRight,debounce,memoize,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,randomInt,formatDuration,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,thru};
 export { VERSION, clone, isEmpty, toArray, toNumber, toFinite, toInteger, toPlainObject, toString, safeJsonParse, castArray, cloneWith, cloneDeep, cloneDeepWith, conformsTo, eq, gt, gte, lt, lte, isArguments, isArray, isArrayBuffer, isArrayLikeObject, isBoolean, isDate, isElement, isEqual, isEqualWith, isError, isFinite, isFunction, isInteger, isMap, isMatch, isMatchWith, isNaN, isNative, isNil, isNull, isNumber, isObject, isRegExp, isSafeInteger, isSet, isString, isSymbol, isTypedArray, isUndefined, isWeakMap, isWeakSet, toLength, toSafeInteger, isDefined, isNonEmpty, isArrayLike, isLength, isPlainObject, isObjectLike, chunk, compact, difference, differenceBy, differenceWith, dropRight, dropWhile, dropRightWhile, findIndex, findLastIndex, fromPairs, intersection, intersectionBy, intersectionWith, pull, pullAt, remove, sortedIndex, sortedUniq, takeRight, takeWhile, takeRightWhile, uniqBy, uniqWith, unionBy, without, xor, xorBy, zip, zipObject, toggle, move, insertAt, removeAt, paginate, concat, drop, fill, head, first, flatten, flattenDeep, flattenDepth, indexOf, initial, join, last, lastIndexOf, nth, pullAll, reverse, slice, tail, take, uniq, union, unzip, forEach, forEachRight, map, filter, reject, find, findLast, every, some, reduce, reduceRight, countBy, groupBy, keyBy, groupMap, includes, invokeMap, orderBy, sortBy, partition, sample, shuffle, sampleSize, size, each, eachRight, indexBy, flatMap, flatMapDeep, flatMapDepth, assign, assignIn, defaults, defaultsDeep, toPairsIn, findKey, findLastKey, forIn, forOwn, functionsIn, has, hasIn, invert, invertBy, keysIn, mapKeys, mapValues, mergeWith, pick, pickBy, omit, omitBy, result, transform, unset, update, updateWith, diff, prune, flattenObject, unflattenObject, freezeDeep, extend, at, toPairs, entries, entriesIn, functions, get, keys, merge, set, setWith, values, valuesIn, pad, trim, trimStart, trimEnd, truncate, slugify, mask, truncateWords, formatBytes, words, lowerFirst, upperFirst, capitalize, camelCase, kebabCase, snakeCase, lowerCase, upperCase, startCase, deburr, endsWith, startsWith, escape, unescape, escapeRegExp, padStart, padEnd, repeat, replace, split, toLower, toUpper, stripHtml, after, before, curry, curryRight, debounce, memoize, ary, unary, bind, throttle, defer, delay, flip, negate, once, overArgs, partial, partialRight, rearg, rest, spread, wrap, timeout, retry, pMap, debounceAsync, throttleAsync, tryCatch, sleep, sum, sumBy, max, maxBy, min, minBy, median, percent, add, subtract, multiply, divide, ceil, floor, round, mean, meanBy, clamp, inRange, random, randomInt, formatDuration, now, attempt, cond, range, times, invariant, assertNever, parseQuery, buildQuery, conforms, constant, defaultTo, flow, flowRight, identity, iteratee, matches, matchesProperty, method, methodOf, noop, nthArg, over, overEvery, overSome, property, propertyOf, rangeRight, stubArray, stubFalse, stubObject, stubString, stubTrue, uniqueId, toPath, pipe, tap, chain, thru };
-export default sd;
+export default ft;

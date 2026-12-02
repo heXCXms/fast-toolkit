@@ -32,5 +32,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`StrideDash playground & docs running at http://localhost:${PORT}/`);
+  console.log(`fast-toolkit playground & docs running at http://localhost:${PORT}/`);
 });
