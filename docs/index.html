@@ -4,19 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>fast-toolkit — High-Performance TypeScript &amp; JavaScript Utility Library</title>
-  <meta name="description" content="fast-toolkit is a high-performance, TypeScript-first, zero-dependency, tree-shakable modern JavaScript utility library. Smaller and faster than Lodash with async helpers, deep diff, prune, pipe, and UI state utilities." />
-  <meta name="keywords" content="fast-toolkit, typescript utilities, lodash alternative, es-toolkit alternative, lightweight javascript utility library, zero dependency, tree-shaking, debounceAsync, retry, deep diff, prune, hexcxms" />
+  <meta name="description" content="fast-toolkit is a high-performance, TypeScript-first, zero-dependency, tree-shakable modern JavaScript utility library with async helpers, deep diff, prune, pipe, and UI state utilities." />
+  <meta name="keywords" content="fast-toolkit, typescript utilities, lightweight javascript utility library, zero dependency, tree-shaking, debounceAsync, retry, deep diff, prune, hexcxms" />
   <meta name="author" content="heXCXms" />
   <meta name="robots" content="index, follow" />
-  <link rel="canonical" href="https://hexcxms.github.io/fast-toolkit/" />
+  <link rel="canonical" href="https://fast-toolkit-docs.web.app/" />
 
   <meta property="og:type" content="website" />
   <meta property="og:title" content="fast-toolkit — High-Performance TypeScript &amp; JS Utility Library" />
-  <meta property="og:description" content="200+ fast, TypeScript-safe utilities in ~15 KB gzipped with 0 dependencies, async helpers, diff, prune, and interactive browser playground." />
-  <meta property="og:url" content="https://hexcxms.github.io/fast-toolkit/" />
+  <meta property="og:description" content="200+ fast, TypeScript-safe utilities in ~15.5 KB gzipped with 0 dependencies, async helpers, diff, prune, and interactive browser playground." />
+  <meta property="og:url" content="https://fast-toolkit-docs.web.app/" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="fast-toolkit — High-Performance TypeScript &amp; JS Utility Library" />
-  <meta name="twitter:description" content="Smaller, faster, TypeScript-first Lodash alternative with async utilities and an interactive playground." />
+  <meta name="twitter:description" content="Fast, lightweight, TypeScript-first JS utility library with async helpers and an interactive playground." />
 
   <script type="application/ld+json">
   {
@@ -27,13 +27,12 @@
     "operatingSystem": "Cross-platform",
     "softwareVersion": "1.0.0",
     "license": "https://opensource.org/licenses/MIT",
-    "url": "https://hexcxms.github.io/fast-toolkit/",
+    "url": "https://fast-toolkit-docs.web.app/",
     "downloadUrl": "https://www.npmjs.com/package/fast-toolkit",
     "codeRepository": "https://github.com/heXCXms/fast-toolkit",
     "author": {
       "@type": "Person",
       "name": "heXCXms",
-      "email": "msuthar.work@gmail.com",
       "url": "https://github.com/heXCXms"
     },
     "description": "High-performance, TypeScript-first, zero-dependency, lightweight modern JavaScript utility library."
@@ -174,7 +173,7 @@
       <div class="stat-card">
         <div class="stat-label">Full Bundle (Gzip)</div>
         <div class="stat-val">~15.5 KB</div>
-        <div class="stat-sub">~35% smaller than Lodash (~24 KB)</div>
+        <div class="stat-sub">~35% smaller than ~24 KB legacy bundles</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Per-Module Tree-Shaking</div>
@@ -244,7 +243,7 @@ return { topAdmins, cleaned, slug: ft.slugify('fast-toolkit by heXCXms!') };</te
     </main>
 
     <footer>
-      <div>Built with 0 dependencies by <a href="https://github.com/heXCXms" target="_blank" rel="noopener">heXCXms</a> · Contact: <a href="mailto:msuthar.work@gmail.com">msuthar.work@gmail.com</a> · MIT License</div>
+      <div>Built with 0 dependencies by <a href="https://github.com/heXCXms" target="_blank" rel="noopener">heXCXms</a> · MIT License</div>
       <div>Install: <code>npm install fast-toolkit</code></div>
     </footer>
   </div>
@@ -263,7 +262,7 @@ return { topAdmins, cleaned, slug: ft.slugify('fast-toolkit by heXCXms!') };</te
         { name: 'groupBy', cat: 'collection', isNew: false, desc: 'Groups collection items by an iteratee or property name.', sig: 'groupBy<T>(collection: readonly T[], iteratee?: Iteratee<T>): Record<string, T[]>', args: ['[{"role":"dev","n":"A"},{"role":"qa","n":"B"},{"role":"dev","n":"C"}]', '"role"'] },
         { name: 'orderBy', cat: 'collection', isNew: false, desc: 'Sorts collection items by multiple keys and directions.', sig: 'orderBy<T>(collection: readonly T[], iteratees, orders): T[]', args: ['[{"name":"b","age":30},{"name":"a","age":30},{"name":"c","age":20}]', '["age","name"]', '["asc","desc"]'] },
         { name: 'partition', cat: 'collection', isNew: false, desc: 'Splits collection into [matching, nonMatching] tuples.', sig: 'partition<T>(collection: readonly T[], predicate: Iteratee<T, boolean>): [T[], T[]]', args: ['[{"n":"A","ok":true},{"n":"B","ok":false},{"n":"C","ok":true}]', '"ok"'] },
-        { name: 'get', cat: 'object', isNew: false, desc: 'Safely reads a nested property path with optional fallback.', sig: 'get<TDefault>(object: unknown, path: Path, defaultValue?: TDefault)', args: ['{"user":{"profile":{"email":"msuthar.work@gmail.com"}}}', '"user.profile.email"', '"none"'] },
+        { name: 'get', cat: 'object', isNew: false, desc: 'Safely reads a nested property path with optional fallback.', sig: 'get<TDefault>(object: unknown, path: Path, defaultValue?: TDefault)', args: ['{"user":{"profile":{"email":"hello@example.com"}}}', '"user.profile.email"', '"none"'] },
         { name: 'pick', cat: 'object', isNew: false, desc: 'Creates an object composed of the picked object properties.', sig: 'pick<T extends object, K extends keyof T>(object: T, ...paths): Pick<T, K>', args: ['{"a":1,"b":2,"c":3}', '["a", "c"]'] },
         { name: 'omit', cat: 'object', isNew: false, desc: 'Creates an object omitting specified properties.', sig: 'omit<T extends object, K extends keyof T>(object: T, ...paths): Partial<T>', args: ['{"a":1,"password":"secret","role":"admin"}', '["password"]'] },
         { name: 'merge', cat: 'object', isNew: false, desc: 'Deeply merges source objects into target (prototype-pollution safe).', sig: 'merge<T extends object>(target: T, ...sources: object[]): T', args: ['{"theme":{"mode":"dark","a":1}}', '{"theme":{"b":2}}'] },

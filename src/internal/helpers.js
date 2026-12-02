@@ -180,7 +180,7 @@ export function baseIsMatch(obj, src, customizer) {
   return true;
 }
 
-/** Converts Lodash-style shorthand iteratees (fn, 'path', ['path', val], { match }) into functions. */
+/** Converts shorthand iteratees (fn, 'path', ['path', val], { match }) into functions. */
 export function toIteratee(iter) {
   if (iter == null) return (v) => v;
   if (typeof iter === 'function') return iter;

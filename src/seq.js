@@ -16,7 +16,7 @@ export function tap(value, interceptor) {
 /** Passes `value` into `interceptor(value)` and returns its transformed result. */
 export const thru = (value, interceptor) => interceptor(value);
 
-/** Lightweight Lodash-compatible explicit chain wrapper: `chain(val).thru(fn).value()`. */
+/** Lightweight explicit chain wrapper: `chain(val).thru(fn).value()`. */
 export function chain(value) {
   return {
     tap: (fn) => chain(tap(value, fn)),

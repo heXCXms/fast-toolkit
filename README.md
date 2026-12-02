@@ -2,7 +2,7 @@
 
   # `fast-toolkit`
 
-  **High-performance, TypeScript-first, zero-dependency, tree-shakable JavaScript &amp; TypeScript utility library — a faster, smaller modern alternative to Lodash.**
+  **High-performance, TypeScript-first, zero-dependency, tree-shakable JavaScript &amp; TypeScript utility library — compact, type-safe, and built for modern runtimes.**
 
   [![npm version](https://img.shields.io/badge/npm-1.0.0-cb3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
   [![TypeScript](https://img.shields.io/badge/TypeScript-First--Class_Types-3178c6?logo=typescript&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
@@ -10,7 +10,7 @@
   [![License: MIT](https://img.shields.io/badge/license-MIT-a3e635)](LICENSE)
   [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-msuthar-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/msuthar)
 
-  [**Live Interactive Playground &amp; Docs**](https://hexcxms.github.io/fast-toolkit/) · [**GitHub Repository**](https://github.com/heXCXms/fast-toolkit) · [**npm (`~hexcxms`)**](https://www.npmjs.com/~hexcxms)
+  [**Live Interactive Playground &amp; Docs**](https://fast-toolkit-docs.web.app/) · [**GitHub Repository**](https://github.com/heXCXms/fast-toolkit) · [**npm (`~hexcxms`)**](https://www.npmjs.com/~hexcxms)
 
 </div>
 
@@ -18,11 +18,11 @@
 
 ## Why `fast-toolkit`?
 
-**`fast-toolkit`** gives you Lodash-familiar utility names built on modern ES2022+ JavaScript APIs with **first-class TypeScript support**, **zero dependencies**, and **modern async/object/UI helpers** that Lodash lacks:
+**`fast-toolkit`** delivers clean, expressive utility APIs built on modern ES2022+ JavaScript primitives with **first-class TypeScript support**, **zero dependencies**, and **modern async/object/UI helpers** out of the box:
 
-- **TypeScript-First (No `@types/*` Needed):** Full `.d.ts` type definitions included out of the box—strict generics for `pick`, `omit`, `uniqBy`, `groupBy`, `partition`, `pipe`, type-narrowing `isDefined()`, assertion `invariant()`, and `assertNever()`.
-- **High Performance:** Fast-path loops with precompiled RegExps and zero wrapper overhead—up to **1.1M+ ops/sec** on string/object helpers (run `npm run bench` to verify locally).
-- **Smaller Than Lodash:** Full bundle is **~15.53 KB gzipped** (**~35.3% smaller** than Lodash v4.18's ~24 KB gzipped), and per-module tree-shakable ESM imports are **0.25–2.51 KB gzipped**.
+- **TypeScript-First (No `@types/*` Needed):** Full `.d.ts` type definitions included—strict generics for `pick`, `omit`, `uniqBy`, `groupBy`, `partition`, `pipe`, type-narrowing `isDefined()`, assertion `invariant()`, and `assertNever()`.
+- **High Performance:** Fast-path loops with precompiled RegExps and zero wrapper overhead—up to **3M+ ops/sec** on object/string helpers (run `npm run bench` to verify locally).
+- **Ultra-Lightweight Bundle:** Full bundle is **~15.53 KB gzipped** (**~35.3% smaller** than ~24 KB legacy utility bundles), and per-module tree-shakable ESM imports are **0.25–2.51 KB gzipped**.
 - **Zero Dependencies & Safe by Design:** 0 runtime dependencies, no `eval`/`Function` templating, and built-in guards against `__proto__`, `constructor`, and `prototype` pollution.
 - **Unique Modern APIs:** Built-in async concurrency (`retry`, `pMap`, `timeout`, `debounceAsync`, `throttleAsync`, `tryCatch`), deep `diff` & `prune`, immutable UI array helpers (`toggle`, `move`, `paginate`), bounded TTL+LRU `memoize`, `slugify`, `mask`, `formatBytes`, and tree-shakable `pipe()`.
 
@@ -92,7 +92,7 @@ console.log(ft.mask('9876543210'));      // '98******10'
 
 ---
 
-## Unique Modern Methods (Beyond Lodash)
+## Modern Highlights &amp; Unique APIs
 
 | Category | New Methods | What They Solve |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ console.log(ft.mask('9876543210'));      // '98******10'
 
 ## Support `fast-toolkit`
 
-Built and maintained by [**heXCXms**](https://github.com/heXCXms) ([msuthar.work@gmail.com](mailto:msuthar.work@gmail.com)) — creator of [VertexNG](https://github.com/heXCXms/VertexNG).
+Built and maintained by [**heXCXms**](https://github.com/heXCXms) — creator of [VertexNG](https://github.com/heXCXms/VertexNG).
 
 If `fast-toolkit` saves you bundle size or development time, you can support ongoing development with a coffee:
 

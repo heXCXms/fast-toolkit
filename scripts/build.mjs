@@ -252,6 +252,6 @@ if (process.argv.includes('--report') || !process.argv.includes('--quiet')) {
   }
   console.log('------------------------');
   console.log(`Full Bundle    min: ${(totalMin / 1024).toFixed(2)} KB (${totalMin} B) | gzip: ${(totalGzip / 1024).toFixed(2)} KB (${totalGzip} B)`);
-  console.log(`Lodash v4.18   min: ~70.00 KB | gzip: ~24.00 KB`);
-  console.log(`Savings (gzip) ~${Math.max(0, 100 - (totalGzip / (24 * 1024)) * 100).toFixed(1)}% smaller than Lodash\n`);
+  console.log(`Legacy Baseline min: ~70.00 KB | gzip: ~24.00 KB`);
+  console.log(`Savings (gzip) ~${Math.max(0, 100 - (totalGzip / (24 * 1024)) * 100).toFixed(1)}% smaller\n`);
 }

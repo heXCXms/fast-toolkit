@@ -1,16 +1,12 @@
 {
   "name": "fast-toolkit",
   "version": "1.0.0",
-  "description": "FastToolkit — High-performance, TypeScript-first, zero-dependency, tree-shakable modern JavaScript & TypeScript utility library. Smaller and faster than Lodash, with async concurrency, deep diff, prune, pipe, and UI state helpers.",
+  "description": "FastToolkit — High-performance, TypeScript-first, zero-dependency, tree-shakable modern JavaScript & TypeScript utility library with async concurrency, deep diff, prune, pipe, and UI state helpers.",
   "keywords": [
     "fast-toolkit",
     "typescript",
     "ts",
     "type-safe",
-    "lodash",
-    "lodash-alternative",
-    "es-toolkit",
-    "underscore",
     "utils",
     "utility-library",
     "javascript-utilities",
@@ -38,7 +34,6 @@
   },
   "author": {
     "name": "heXCXms",
-    "email": "msuthar.work@gmail.com",
     "url": "https://github.com/heXCXms"
   },
   "funding": {

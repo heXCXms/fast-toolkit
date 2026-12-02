@@ -30,7 +30,7 @@ test('ESM, Bundle, Subpath, and CJS exports match', () => {
   assert.deepEqual(Array.from(ctx._ft.chunk([1, 2, 3, 4], 2), (sub) => Array.from(sub)), [[1, 2], [3, 4]]);
 });
 
-test('Array methods (Lodash-compatible + modern immutable)', () => {
+test('Array methods (core + modern immutable)', () => {
   assert.deepEqual(ft.chunk(['a', 'b', 'c', 'd'], 2), [['a', 'b'], ['c', 'd']]);
   assert.deepEqual(ft.compact([0, 1, false, 2, '', 3, null, undefined]), [1, 2, 3]);
   assert.deepEqual(ft.difference([2, 1], [2, 3]), [1]);
