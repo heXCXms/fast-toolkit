@@ -1,4 +1,4 @@
-import { baseCloneDeep, baseIsEqual, baseIsMatch, getTag, isArrayLike, isLength, isObjectLike, isPlainObject } from './internal/helpers.ts';
+import { baseCloneDeep, baseIsEqual, baseIsMatch, getTag, isArrayLike, isLength, isObjectLike, isPlainObject, isSafeKey } from './internal/helpers.ts';
 
 export { isArrayLike, isLength, isPlainObject };
 
@@ -140,7 +140,7 @@ export const toSafeInteger = (v: unknown): number => {
 export function toPlainObject(v: unknown): Record<string, unknown> {
   if (!isObjectLike(v)) return {};
   const out: Record<string, unknown> = {};
-  for (const key in v) out[key] = v[key];
+  for (const key in v) if (isSafeKey(key)) out[key] = v[key];
   return out;
 }
 

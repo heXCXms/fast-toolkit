@@ -136,6 +136,7 @@ export function keyBy<T>(collection: readonly T[] | Record<string, T>, iteratee?
 export const indexBy: typeof keyBy;
 export function map<T, R = T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T, R>): R[];
 export function orderBy<T>(collection: readonly T[] | Record<string, T>, iteratees?: Iteratee<T> | ReadonlyArray<Iteratee<T>>, orders?: Array<'asc' | 'desc' | boolean>): T[];
+export function partition<T, U extends T>(collection: readonly T[] | Record<string, T>, predicate: (value: T, indexOrKey?: any, collection?: any) => value is U): [U[], Array<Exclude<T, U>>];
 export function partition<T>(collection: readonly T[] | Record<string, T>, predicate: Iteratee<T, boolean>): [T[], T[]];
 export function reduce<T, R = T>(collection: readonly T[] | Record<string, T>, iteratee: (acc: R, val: T, key: any, col: any) => R, accumulator?: R): R;
 export function reduceRight<T, R = T>(collection: readonly T[] | Record<string, T>, iteratee: (acc: R, val: T, key: any, col: any) => R, accumulator?: R): R;
@@ -164,7 +165,8 @@ export function forIn<T extends object>(obj: T, iteratee: (val: any, key: string
 export function forOwn<T extends object>(obj: T, iteratee: (val: any, key: string, obj: T) => unknown): T;
 export function functions(obj: unknown): string[];
 export function functionsIn(obj: unknown): string[];
-export function get<TDefault = undefined>(obj: unknown, path: Path, defaultValue?: TDefault): any;
+export function get<R = unknown>(obj: unknown, path: Path): R | undefined;
+export function get<R>(obj: unknown, path: Path, defaultValue: R): R;
 export function has(obj: unknown, path: Path): boolean;
 export function hasIn(obj: unknown, path: Path): boolean;
 export function invert(obj: Record<string, unknown>): Record<string, string>;
@@ -175,7 +177,8 @@ export function mapKeys<T extends Record<string, unknown>>(obj: T, iteratee: (va
 export function mapValues<T extends Record<string, unknown>, R>(obj: T, iteratee: (val: T[keyof T], key: string, obj: T) => R): Record<keyof T, R>;
 export function merge<T extends object>(target: T, ...sources: object[]): T;
 export function mergeWith<T extends object>(target: T, ...args: unknown[]): T;
-export function omit<T extends object, K extends keyof T>(obj: T, ...paths: Array<K | Path | ReadonlyArray<K | Path>>): Partial<T>;
+export function omit<T extends object, K extends keyof T>(obj: T, ...paths: Array<K | ReadonlyArray<K>>): Omit<T, K>;
+export function omit<T extends object>(obj: T, ...paths: Array<Path | ReadonlyArray<Path>>): Partial<T>;
 export function omitBy<T extends Record<string, unknown>>(obj: T, predicate?: (val: unknown, key: string) => boolean): Partial<T>;
 export function pick<T extends object, K extends keyof T>(obj: T, ...paths: Array<K | Path | ReadonlyArray<K | Path>>): Pick<T, K>;
 export function pickBy<T extends Record<string, unknown>>(obj: T, predicate?: (val: unknown, key: string) => boolean): Partial<T>;
@@ -388,6 +391,8 @@ export function pipe<A, B>(value: A, fn1: (a: A) => B): B;
 export function pipe<A, B, C>(value: A, fn1: (a: A) => B, fn2: (b: B) => C): C;
 export function pipe<A, B, C, D>(value: A, fn1: (a: A) => B, fn2: (b: B) => C, fn3: (c: C) => D): D;
 export function pipe<A, B, C, D, E>(value: A, fn1: (a: A) => B, fn2: (b: B) => C, fn3: (c: C) => D, fn4: (d: D) => E): E;
+export function pipe<A, B, C, D, E, F>(value: A, fn1: (a: A) => B, fn2: (b: B) => C, fn3: (c: C) => D, fn4: (d: D) => E, fn5: (e: E) => F): F;
+export function pipe<A, B, C, D, E, F, G>(value: A, fn1: (a: A) => B, fn2: (b: B) => C, fn3: (c: C) => D, fn4: (d: D) => E, fn5: (e: E) => F, fn6: (f: F) => G): G;
 export function pipe(value: unknown, ...fns: Array<(v: any) => any>): unknown;
 export function tap<T>(value: T, interceptor: (value: T) => void): T;
 export function thru<T, R>(value: T, interceptor: (value: T) => R): R;
@@ -401,5 +406,7 @@ export function chain<T>(value: T): {
   toJSON(): T;
 };
 
-declare const ft: Record<string, any> & { VERSION: string };
+import type * as FastToolkitModule from './index.js';
+export type FastToolkit = Omit<typeof FastToolkitModule, 'default'>;
+declare const ft: FastToolkit;
 export default ft;

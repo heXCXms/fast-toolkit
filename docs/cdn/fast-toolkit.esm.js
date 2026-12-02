@@ -366,7 +366,7 @@ return num;
 function toPlainObject(v){
 if(!isObjectLike(v))return{};
 const out={};
-for(const key in v)out[key]=v[key];
+for(const key in v)if(isSafeKey(key))out[key]=v[key];
 return out;
 }
 function toString(v){

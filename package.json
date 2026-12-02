@@ -116,7 +116,8 @@
   },
   "scripts": {
     "build": "node --no-warnings scripts/build.mjs",
-    "test": "node --no-warnings scripts/build.mjs && node --test test/*.test.mjs",
+    "typecheck": "node --no-warnings scripts/typecheck.mjs",
+    "test": "node --no-warnings scripts/build.mjs && node --no-warnings scripts/typecheck.mjs && node --test test/*.test.mjs",
     "bench": "node --no-warnings scripts/build.mjs --quiet && node test/benchmark.mjs",
     "size": "node --no-warnings scripts/build.mjs --report",
     "example": "node scripts/serve.mjs",
