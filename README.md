@@ -4,7 +4,7 @@
 
   **High-performance, TypeScript-first, zero-dependency, tree-shakable JavaScript &amp; TypeScript utility library — compact, type-safe, and built for modern runtimes.**
 
-  [![npm version](https://img.shields.io/badge/npm-1.0.0-cb3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
+  [![npm version](https://img.shields.io/badge/npm-1.0.1-cb3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
   [![TypeScript](https://img.shields.io/badge/TypeScript-First--Class_Types-3178c6?logo=typescript&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
   [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-22c55e)](https://github.com/heXCXms/fast-toolkit)
   [![License: MIT](https://img.shields.io/badge/license-MIT-a3e635)](LICENSE)
