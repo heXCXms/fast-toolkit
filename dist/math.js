@@ -27,7 +27,8 @@ if(val!==undefined)total+=Number(val);
 return total;
 }
 export const mean=(arr)=>(Array.isArray(arr)&&arr.length?sum(arr)/arr.length:NaN);
-export const meanBy=(arr,iter)=>(Array.isArray(arr)&&arr.length?sumBy(arr,iter)/arr.length:NaN);
+export const meanBy=(arr,iter)=>
+Array.isArray(arr)&&arr.length?sumBy(arr,iter)/arr.length:NaN;
 export function max(arr){
 if(!Array.isArray(arr)||!arr.length)return undefined;
 let best=arr[0];

@@ -2,8 +2,10 @@ const UNSAFE_KEYS=new Set(['__proto__','constructor','prototype']);
 const isSafeKey=(key)=>!UNSAFE_KEYS.has(String(key));
 const getTag=(v)=>Object.prototype.toString.call(v);
 const isObjectLike=(v)=>v!==null&&typeof v==='object';
-const isLength=(v)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER;
-const isArrayLike=(v)=>v!=null&&typeof v!=='function'&&isLength(v.length);
+const isLength=(v)=>
+typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER;
+const isArrayLike=(v)=>
+v!=null&&typeof v!=='function'&&isLength((v).length);
 const isPlainObject=(v)=>{
 if(!isObjectLike(v)||getTag(v)!=='[object Object]')return false;
 const proto=Object.getPrototypeOf(v);
@@ -20,6 +22,7 @@ const res=[];
 if(str.charCodeAt(0)===46)res.push('');
 str.replace(PATH_RE,(match,num,quote,sub)=>{
 res.push(quote?sub.replace(/\\(\\)?/g,'$1'):num!==undefined?num:match);
+return match;
 });
 return res;
 }
@@ -27,7 +30,7 @@ function baseGet(obj,path,defaultValue){
 if(obj==null)return defaultValue;
 if(typeof path==='string'&&!path.includes('.')&&!path.includes('[')){
 if(!isSafeKey(path))return defaultValue;
-const v=obj[path];
+const v=(obj)[path];
 return v===undefined?defaultValue:v;
 }
 const keys=Array.isArray(path)?path:toPath(path);
@@ -40,7 +43,12 @@ cur=cur[key];
 }
 return cur===undefined?defaultValue:cur;
 }
-function baseSet(obj,path,value,customizer){
+function baseSet(
+obj,
+path,
+value,
+customizer
+){
 if(!isObjectLike(obj)&&typeof obj!=='function')return obj;
 const keys=toPath(path);
 let cur=obj;
@@ -66,7 +74,12 @@ cur=cur[key];
 }
 return obj;
 }
-function baseIsEqual(a,b,customizer,seen){
+function baseIsEqual(
+a,
+b,
+customizer,
+seen
+){
 if(customizer){
 const res=customizer(a,b);
 if(res!==undefined)return Boolean(res);
@@ -76,26 +89,28 @@ if(!isObjectLike(a)||!isObjectLike(b))return false;
 const tagA=getTag(a);
 const tagB=getTag(b);
 if(tagA!==tagB)return false;
-if(tagA==='[object Date]')return Object.is(a.getTime(),b.getTime());
-if(tagA==='[object RegExp]')return a.source===b.source&&a.flags===b.flags;
+if(tagA==='[object Date]')return Object.is((a).getTime(),(b).getTime());
+if(tagA==='[object RegExp]'){
+return(a).source===(b).source&&(a).flags===(b).flags;
+}
 seen=seen||new WeakMap();
 if(seen.get(a)===b)return true;
 seen.set(a,b);
-if(Array.isArray(a)){
+if(Array.isArray(a)&&Array.isArray(b)){
 if(a.length!==b.length)return false;
 for(let i=0;i<a.length;i++){
 if(!baseIsEqual(a[i],b[i],customizer,seen))return false;
 }
 return true;
 }
-if(a instanceof Map){
+if(a instanceof Map&&b instanceof Map){
 if(a.size!==b.size)return false;
 for(const[k,v]of a){
 if(!b.has(k)||!baseIsEqual(v,b.get(k),customizer,seen))return false;
 }
 return true;
 }
-if(a instanceof Set){
+if(a instanceof Set&&b instanceof Set){
 if(a.size!==b.size)return false;
 for(const v of a){
 if(b.has(v))continue;
@@ -110,7 +125,7 @@ if(!found)return false;
 }
 return true;
 }
-if(ArrayBuffer.isView(a)){
+if(ArrayBuffer.isView(a)&&ArrayBuffer.isView(b)){
 if(a.byteLength!==b.byteLength)return false;
 const va=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);
 const vb=new Uint8Array(b.buffer,b.byteOffset,b.byteLength);
@@ -127,7 +142,11 @@ if(!baseIsEqual(a[k],b[k],customizer,seen))return false;
 }
 return true;
 }
-function baseIsMatch(obj,src,customizer){
+function baseIsMatch(
+obj,
+src,
+customizer
+){
 if(obj===src)return true;
 if(src==null||!isObjectLike(src))return baseIsEqual(obj,src,customizer);
 if(obj==null)return false;
@@ -136,7 +155,7 @@ for(let i=0;i<keys.length;i++){
 const k=keys[i];
 if(!isSafeKey(k))continue;
 const sv=src[k];
-const ov=obj[k];
+const ov=(obj)[k];
 if(customizer){
 const custom=customizer(ov,sv,k,obj,src);
 if(custom!==undefined){
@@ -179,12 +198,19 @@ if(custom!==undefined)return custom;
 }
 if(!isObjectLike(value))return value;
 const tag=getTag(value);
-if(tag==='[object Date]')return new Date(value.getTime());
-if(tag==='[object RegExp]')return new RegExp(value.source,value.flags);
-if(tag==='[object ArrayBuffer]')return value.slice(0);
+if(tag==='[object Date]')return new Date((value).getTime());
+if(tag==='[object RegExp]'){
+const re=value;
+return new RegExp(re.source,re.flags);
+}
+if(tag==='[object ArrayBuffer]')return(value).slice(0);
 if(ArrayBuffer.isView(value)){
-if(tag==='[object DataView]')return new DataView(value.buffer.slice(value.byteOffset,value.byteOffset+value.byteLength));
-return new value.constructor(value);
+if(tag==='[object DataView]'){
+const dv=value;
+return new DataView(dv.buffer.slice(dv.byteOffset,dv.byteOffset+dv.byteLength));
+}
+const Ctor=(value).constructor;
+return new Ctor(value);
 }
 seen=seen||new WeakMap();
 if(seen.has(value))return seen.get(value);
@@ -219,7 +245,8 @@ out[k]=baseCloneDeep(value[k],customizer,seen);
 }
 return out;
 }
-const castArray=(...args)=>(args.length===0?[]:Array.isArray(args[0])?args[0]:[args[0]]);
+const castArray=(...args)=>
+args.length===0?[]:Array.isArray(args[0])?args[0]:[args[0]];
 function clone(value){
 if(!isObjectLike(value))return value;
 if(Array.isArray(value))return value.slice();
@@ -232,7 +259,7 @@ return{...value};
 const cloneWith=(value,customizer)=>{
 if(!customizer)return clone(value);
 const res=customizer(value);
-return res!==undefined?res:clone(value);
+return res!==undefined?(res):clone(value);
 };
 const cloneDeep=(value)=>baseCloneDeep(value);
 const cloneDeepWith=(value,customizer)=>baseCloneDeep(value,customizer);
@@ -252,26 +279,32 @@ const isArrayBuffer=(v)=>v instanceof ArrayBuffer;
 const isArrayLikeObject=(v)=>isObjectLike(v)&&isArrayLike(v);
 const isBoolean=(v)=>typeof v==='boolean'||getTag(v)==='[object Boolean]';
 const isDate=(v)=>v instanceof Date||getTag(v)==='[object Date]';
-const isElement=(v)=>isObjectLike(v)&&v.nodeType===1&&!isPlainObject(v);
+const isElement=(v)=>isObjectLike(v)&&(v).nodeType===1&&!isPlainObject(v);
 function isEmpty(v){
 if(v==null)return true;
-if(Array.isArray(v)||typeof v==='string'||isArguments(v))return v.length===0;
+if(Array.isArray(v)||typeof v==='string'||isArguments(v))return(v).length===0;
 if(v instanceof Map||v instanceof Set)return v.size===0;
-if(isArrayLike(v)&&typeof v.splice==='function')return v.length===0;
+if(isArrayLike(v)&&typeof(v).splice==='function')return(v).length===0;
 if(isObjectLike(v))return Object.keys(v).length===0;
 return true;
 }
 const isEqual=(a,b)=>baseIsEqual(a,b);
-const isEqualWith=(a,b,customizer)=>baseIsEqual(a,b,customizer);
+const isEqualWith=(a,b,customizer)=>
+baseIsEqual(a,b,customizer);
 const isError=(v)=>v instanceof Error||getTag(v)==='[object Error]';
 const isFinite=(v)=>Number.isFinite(v);
 const isFunction=(v)=>typeof v==='function';
 const isInteger=(v)=>Number.isInteger(v);
 const isMap=(v)=>v instanceof Map||getTag(v)==='[object Map]';
 const isMatch=(obj,src)=>baseIsMatch(obj,src);
-const isMatchWith=(obj,src,customizer)=>baseIsMatch(obj,src,customizer);
+const isMatchWith=(
+obj,
+src,
+customizer
+)=>baseIsMatch(obj,src,customizer);
 const isNaN=(v)=>typeof v==='number'&&Number.isNaN(v);
-const isNative=(v)=>typeof v==='function'&&/\[native code\]/.test(Function.prototype.toString.call(v));
+const isNative=(v)=>
+typeof v==='function'&&/\[native code\]/.test(Function.prototype.toString.call(v));
 const isNil=(v)=>v==null;
 const isNull=(v)=>v===null;
 const isNumber=(v)=>typeof v==='number'||getTag(v)==='[object Number]';
@@ -289,7 +322,7 @@ function toArray(v){
 if(v==null)return[];
 if(Array.isArray(v))return v.slice();
 if(typeof v==='string')return Array.from(v);
-if(typeof v[Symbol.iterator]==='function')return Array.from(v);
+if(typeof(v)[Symbol.iterator]==='function')return Array.from(v);
 if(isArrayLike(v))return Array.prototype.slice.call(v);
 if(isObjectLike(v))return Object.values(v);
 return[];
@@ -298,10 +331,10 @@ function toNumber(v){
 if(typeof v==='number')return v;
 if(typeof v==='symbol')return NaN;
 if(isObjectLike(v)){
-const val=typeof v.valueOf==='function'?v.valueOf():v;
+const val=typeof(v).valueOf==='function'?(v).valueOf():v;
 v=isObjectLike(val)?String(val):val;
 }
-if(typeof v!=='string')return v===0?v:+v;
+if(typeof v!=='string')return v===0?(v):+(v);
 const trimmed=v.trim();
 if(/^0b[01]+$/i.test(trimmed))return parseInt(trimmed.slice(2),2);
 if(/^0o[0-7]+$/i.test(trimmed))return parseInt(trimmed.slice(2),8);
@@ -309,7 +342,7 @@ if(/^[-+]0x[0-9a-f]+$/i.test(trimmed))return NaN;
 return+trimmed;
 }
 function toFinite(v){
-if(!v)return v===0?v:0;
+if(!v)return v===0?(v):0;
 const num=toNumber(v);
 if(num===Infinity||num===-Infinity)return(num<0?-1:1)*Number.MAX_VALUE;
 return num===num?num:0;
@@ -370,7 +403,8 @@ const out=[];
 for(let i=0;i<arr.length;i++)if(arr[i])out.push(arr[i]);
 return out;
 }
-const concat=(arr,...values)=>(Array.isArray(arr)?arr:arr==null?[]:[arr]).concat(...values);
+const concat=(arr,...values)=>
+(Array.isArray(arr)?arr:arr==null?[]:[arr]).concat(...(values));
 function difference(arr,...values){
 if(!Array.isArray(arr)||!arr.length)return[];
 const exclude=new Set();
@@ -413,7 +447,8 @@ let i=arr.length-1;
 while(i>=0&&fn(arr[i],i,arr))i--;
 return arr.slice(0,i+1);
 }
-const fill=(arr,value,start=0,end)=>(Array.isArray(arr)?arr.fill(value,start,end):[]);
+const fill=(arr,value,start=0,end)=>
+Array.isArray(arr)?arr.fill(value,start,end):[];
 function findIndex(arr,pred,fromIndex=0){
 if(!Array.isArray(arr))return-1;
 const fn=toIteratee(pred);
@@ -424,15 +459,21 @@ return-1;
 function findLastIndex(arr,pred,fromIndex){
 if(!Array.isArray(arr))return-1;
 const fn=toIteratee(pred);
-const start=fromIndex===undefined?arr.length-1:fromIndex<0?Math.max(arr.length+fromIndex,0):Math.min(fromIndex,arr.length-1);
+const start=
+fromIndex===undefined
+?arr.length-1
+:fromIndex<0
+?Math.max(arr.length+fromIndex,0)
+:Math.min(fromIndex,arr.length-1);
 for(let i=start;i>=0;i--)if(fn(arr[i],i,arr))return i;
 return-1;
 }
 const head=(arr)=>(Array.isArray(arr)&&arr.length?arr[0]:undefined);
 const first=head;
-const flatten=(arr)=>(Array.isArray(arr)?arr.flat(1):[]);
+const flatten=(arr)=>(Array.isArray(arr)?(arr.flat(1)):[]);
 const flattenDeep=(arr)=>(Array.isArray(arr)?arr.flat(Infinity):[]);
-const flattenDepth=(arr,depth=1)=>(Array.isArray(arr)?arr.flat(depth):[]);
+const flattenDepth=(arr,depth=1)=>
+Array.isArray(arr)?arr.flat(depth):[];
 function fromPairs(pairs){
 const out={};
 if(!Array.isArray(pairs))return out;
@@ -444,7 +485,8 @@ if(key!=='__proto__'&&key!=='constructor'&&key!=='prototype')out[key]=pair[1];
 }
 return out;
 }
-const indexOf=(arr,value,fromIndex=0)=>(Array.isArray(arr)?arr.indexOf(value,fromIndex):-1);
+const indexOf=(arr,value,fromIndex=0)=>
+Array.isArray(arr)?arr.indexOf(value,fromIndex):-1;
 const initial=(arr)=>(Array.isArray(arr)&&arr.length>1?arr.slice(0,-1):[]);
 function intersection(...arrays){
 if(!arrays.length||!Array.isArray(arrays[0]))return[];
@@ -457,13 +499,19 @@ const fn=toIteratee(iter);
 const set=new Set(values.map(fn));
 return uniqBy(arr,fn).filter((item)=>set.has(fn(item)));
 }
-function intersectionWith(arr,values,comparator=baseIsEqual){
+function intersectionWith(
+arr,
+values,
+comparator=baseIsEqual
+){
 if(!Array.isArray(arr)||!Array.isArray(values))return[];
 return uniqWith(arr,comparator).filter((a)=>values.some((b)=>comparator(a,b)));
 }
 const join=(arr,sep=',')=>(Array.isArray(arr)?arr.join(sep):'');
-const last=(arr)=>(Array.isArray(arr)&&arr.length?arr[arr.length-1]:undefined);
-const lastIndexOf=(arr,value,fromIndex)=>(Array.isArray(arr)?(fromIndex===undefined?arr.lastIndexOf(value):arr.lastIndexOf(value,fromIndex)):-1);
+const last=(arr)=>
+Array.isArray(arr)&&arr.length?arr[arr.length-1]:undefined;
+const lastIndexOf=(arr,value,fromIndex)=>
+Array.isArray(arr)?(fromIndex===undefined?arr.lastIndexOf(value):arr.lastIndexOf(value,fromIndex)):-1;
 const nth=(arr,n=0)=>(Array.isArray(arr)?arr.at(Math.trunc(n)):undefined);
 function pull(arr,...values){
 if(!Array.isArray(arr))return arr;
@@ -473,7 +521,8 @@ for(let i=0;i<arr.length;i++)if(!set.has(arr[i]))arr[write++]=arr[i];
 arr.length=write;
 return arr;
 }
-const pullAll=(arr,values=[])=>pull(arr,...(Array.isArray(values)?values:[]));
+const pullAll=(arr,values=[])=>
+pull(arr,...(Array.isArray(values)?values:[]));
 function pullAt(arr,...indexes){
 if(!Array.isArray(arr))return[];
 const flat=indexes.flat().map(Number);
@@ -497,7 +546,8 @@ arr.length=write;
 return removed;
 }
 const reverse=(arr)=>(Array.isArray(arr)?arr.reverse():arr);
-const slice=(arr,start=0,end)=>(Array.isArray(arr)?arr.slice(start,end):[]);
+const slice=(arr,start=0,end)=>
+Array.isArray(arr)?arr.slice(start,end):[];
 function sortedIndex(arr,value){
 if(!Array.isArray(arr))return 0;
 let low=0;
@@ -516,7 +566,8 @@ for(let i=1;i<arr.length;i++)if(!Object.is(arr[i],arr[i-1]))out.push(arr[i]);
 return out;
 }
 const tail=(arr)=>(Array.isArray(arr)&&arr.length>1?arr.slice(1):[]);
-const take=(arr,n=1)=>(Array.isArray(arr)?arr.slice(0,Math.max(Math.trunc(n),0)):[]);
+const take=(arr,n=1)=>
+Array.isArray(arr)?arr.slice(0,Math.max(Math.trunc(n),0)):[];
 function takeRight(arr,n=1){
 if(!Array.isArray(arr))return[];
 const count=Math.max(Math.trunc(n),0);
@@ -561,8 +612,9 @@ return out;
 }
 const union=(...arrays)=>uniq(arrays.flat());
 function unionBy(...args){
-const iter=typeof args[args.length-1]==='function'||typeof args[args.length-1]==='string'?args.pop():(x)=>x;
-return uniqBy(args.flat(),iter);
+const lastArg=args[args.length-1];
+const iter=typeof lastArg==='function'||typeof lastArg==='string'?(args.pop()):(x)=>x;
+return uniqBy((args).flat(),iter);
 }
 function without(arr,...values){
 if(!Array.isArray(arr))return[];
@@ -691,7 +743,10 @@ if(fn(items[i][1],items[i][0],collection)===false)break;
 return collection;
 }
 const eachRight=forEachRight;
-function map(collection,iter=(x)=>x){
+function map(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 if(Array.isArray(collection))return collection.map((v,i)=>fn(v,i,collection));
 return entriesOf(collection).map(([k,v])=>fn(v,k,collection));
@@ -705,7 +760,11 @@ function reject(collection,pred){
 const fn=toIteratee(pred);
 return filter(collection,(v,k,c)=>!fn(v,k,c));
 }
-function find(collection,pred,fromIndex=0){
+function find(
+collection,
+pred,
+fromIndex=0
+){
 const fn=toIteratee(pred);
 const items=entriesOf(collection);
 const start=fromIndex<0?Math.max(items.length+fromIndex,0):fromIndex;
@@ -715,10 +774,19 @@ if(fn(v,k,collection))return v;
 }
 return undefined;
 }
-function findLast(collection,pred,fromIndex){
+function findLast(
+collection,
+pred,
+fromIndex
+){
 const fn=toIteratee(pred);
 const items=entriesOf(collection);
-const start=fromIndex===undefined?items.length-1:fromIndex<0?Math.max(items.length+fromIndex,0):Math.min(fromIndex,items.length-1);
+const start=
+fromIndex===undefined
+?items.length-1
+:fromIndex<0
+?Math.max(items.length+fromIndex,0)
+:Math.min(fromIndex,items.length-1);
 for(let i=start;i>=0;i--){
 const[k,v]=items[i];
 if(fn(v,k,collection))return v;
@@ -735,7 +803,11 @@ const fn=toIteratee(pred);
 for(const[k,v]of entriesOf(collection))if(fn(v,k,collection))return true;
 return false;
 }
-function reduce(collection,iter,accumulator){
+function reduce(
+collection,
+iter,
+accumulator
+){
 const items=entriesOf(collection);
 const fn=toIteratee(iter);
 let i=0;
@@ -748,7 +820,11 @@ i=1;
 for(;i<items.length;i++)acc=fn(acc,items[i][1],items[i][0],collection);
 return acc;
 }
-function reduceRight(collection,iter,accumulator){
+function reduceRight(
+collection,
+iter,
+accumulator
+){
 const items=entriesOf(collection);
 const fn=toIteratee(iter);
 let i=items.length-1;
@@ -761,7 +837,10 @@ i--;
 for(;i>=0;i--)acc=fn(acc,items[i][1],items[i][0],collection);
 return acc;
 }
-function countBy(collection,iter=(x)=>x){
+function countBy(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 const out={};
 for(const[k,v]of entriesOf(collection)){
@@ -772,7 +851,10 @@ out[key]=(out[key]||0)+1;
 }
 return out;
 }
-function groupBy(collection,iter=(x)=>x){
+function groupBy(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 const out={};
 if(Array.isArray(collection)){
@@ -793,7 +875,10 @@ if(key!=='__proto__'&&key!=='constructor'&&key!=='prototype'){
 }
 return out;
 }
-function keyBy(collection,iter=(x)=>x){
+function keyBy(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 const out={};
 if(Array.isArray(collection)){
@@ -811,7 +896,10 @@ if(key!=='__proto__'&&key!=='constructor'&&key!=='prototype')out[key]=v;
 return out;
 }
 const indexBy=keyBy;
-function groupMap(collection,iter=(x)=>x){
+function groupMap(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 const out=new Map();
 for(const[k,v]of entriesOf(collection)){
@@ -825,9 +913,19 @@ bucket.push(v);
 }
 return out;
 }
-const flatMap=(collection,iter=(x)=>x)=>map(collection,iter).flat(1);
-const flatMapDeep=(collection,iter=(x)=>x)=>map(collection,iter).flat(Infinity);
-const flatMapDepth=(collection,iter=(x)=>x,depth=1)=>map(collection,iter).flat(depth);
+const flatMap=(
+collection,
+iter=(x)=>x
+)=>map(collection,iter).flat(1);
+const flatMapDeep=(
+collection,
+iter=(x)=>x
+)=>map(collection,iter).flat(Infinity);
+const flatMapDepth=(
+collection,
+iter=(x)=>x,
+depth=1
+)=>map(collection,iter).flat(depth);
 function includes(collection,value,fromIndex=0){
 if(collection==null)return false;
 if(typeof collection==='string')return collection.includes(String(value),fromIndex);
@@ -841,9 +939,13 @@ const fn=typeof path==='function'?path:v?.[path];
 return typeof fn==='function'?fn.apply(v,args):undefined;
 });
 }
-function orderBy(collection,iteratees=[(x)=>x],orders=[]){
+function orderBy(
+collection,
+iteratees=[(x)=>x],
+orders=[]
+){
 const list=entriesOf(collection).map(([,v])=>v);
-const fns=(Array.isArray(iteratees)?iteratees:[iteratees]).map(toIteratee);
+const fns=(Array.isArray(iteratees)?iteratees:[iteratees]).map((it)=>toIteratee(it));
 const dirs=Array.isArray(orders)?orders:[orders];
 return list.sort((a,b)=>{
 for(let i=0;i<fns.length;i++){
@@ -858,7 +960,10 @@ return dirs[i]==='desc'||dirs[i]===false?-cmp:cmp;
 return 0;
 });
 }
-function sortBy(collection,...iteratees){
+function sortBy(
+collection,
+...iteratees
+){
 const list=iteratees.flat();
 return orderBy(collection,list.length?list:[(x)=>x],[]);
 }
@@ -895,7 +1000,9 @@ return shuffle(collection).slice(0,Math.max(0,Math.trunc(n)));
 }
 function size(collection){
 if(collection==null)return 0;
-if(typeof collection==='string'||Array.isArray(collection)||isArrayLike(collection))return collection.length;
+if(typeof collection==='string'||Array.isArray(collection)||isArrayLike(collection)){
+return(collection).length;
+}
 if(collection instanceof Map||collection instanceof Set)return collection.size;
 return Object.keys(collection).length;
 }
@@ -903,7 +1010,7 @@ function assign(target,...sources){
 if(!isObjectLike(target))return target;
 for(const src of sources){
 if(!isObjectLike(src))continue;
-for(const k of Object.keys(src))if(isSafeKey(k))target[k]=src[k];
+for(const k of Object.keys(src))if(isSafeKey(k))(target)[k]=src[k];
 }
 return target;
 }
@@ -911,18 +1018,19 @@ function assignIn(target,...sources){
 if(!isObjectLike(target))return target;
 for(const src of sources){
 if(!isObjectLike(src))continue;
-for(const k in src)if(isSafeKey(k))target[k]=src[k];
+for(const k in src)if(isSafeKey(k))(target)[k]=src[k];
 }
 return target;
 }
 const extend=assignIn;
-const at=(obj,...paths)=>paths.flat().map((p)=>baseGet(obj,p));
+const at=(obj,...paths)=>
+(paths.flat()).map((p)=>baseGet(obj,p));
 function defaults(target,...sources){
 if(!isObjectLike(target))return target;
 for(const src of sources){
 if(!isObjectLike(src))continue;
 for(const k in src){
-if(isSafeKey(k)&&target[k]===undefined)target[k]=src[k];
+if(isSafeKey(k)&&(target)[k]===undefined)(target)[k]=src[k];
 }
 }
 return target;
@@ -933,10 +1041,10 @@ for(const src of sources){
 if(!isObjectLike(src))continue;
 for(const k of Object.keys(src)){
 if(!isSafeKey(k))continue;
-if(target[k]===undefined){
-target[k]=isPlainObject(src[k])?defaultsDeep({},src[k]):src[k];
-}else if(isPlainObject(target[k])&&isPlainObject(src[k])){
-defaultsDeep(target[k],src[k]);
+if((target)[k]===undefined){
+(target)[k]=isPlainObject(src[k])?defaultsDeep({},src[k]):src[k];
+}else if(isPlainObject((target)[k])&&isPlainObject(src[k])){
+defaultsDeep((target)[k],src[k]);
 }
 }
 }
@@ -950,7 +1058,7 @@ return Object.entries(obj);
 const entries=toPairs;
 function toPairsIn(obj){
 if(obj==null)return[];
-if(obj instanceof Map||obj instanceof Set)return Array.from(obj.entries());
+if(obj instanceof Map||obj instanceof Set)return Array.from((obj).entries());
 const out=[];
 for(const k in obj)out.push([k,obj[k]]);
 return out;
@@ -971,22 +1079,24 @@ return undefined;
 }
 function forIn(obj,iter){
 const fn=toIteratee(iter);
-for(const k in obj)if(fn(obj[k],k,obj)===false)break;
+for(const k in obj)if(fn((obj)[k],k,obj)===false)break;
 return obj;
 }
 function forOwn(obj,iter){
 if(obj==null)return obj;
 const fn=toIteratee(iter);
-for(const k of Object.keys(obj))if(fn(obj[k],k,obj)===false)break;
+for(const k of Object.keys(obj))if(fn((obj)[k],k,obj)===false)break;
 return obj;
 }
-const functions=(obj)=>(obj==null?[]:Object.keys(obj).filter((k)=>typeof obj[k]==='function'));
+const functions=(obj)=>
+obj==null?[]:Object.keys(obj).filter((k)=>typeof(obj)[k]==='function');
 function functionsIn(obj){
 const out=[];
-for(const k in obj)if(typeof obj[k]==='function')out.push(k);
+for(const k in obj)if(typeof(obj)[k]==='function')out.push(k);
 return out;
 }
-const get=(obj,path,defaultValue)=>baseGet(obj,path,defaultValue);
+const get=(obj,path,defaultValue)=>
+baseGet(obj,path,defaultValue);
 function has(obj,path){
 if(obj==null)return false;
 const ks=toPath(path);
@@ -1018,7 +1128,7 @@ if(isSafeKey(sk))out[sk]=k;
 }
 return out;
 }
-function invertBy(obj,iter=(x)=>x){
+function invertBy(obj,iter=(x)=>String(x)){
 const fn=toIteratee(iter);
 const out={};
 if(obj==null)return out;
@@ -1034,7 +1144,10 @@ const out=[];
 for(const k in Object(obj))out.push(k);
 return out;
 }
-function mapKeys(obj,iter=(_,k)=>k){
+function mapKeys(
+obj,
+iter=((_,k)=>k)
+){
 const fn=toIteratee(iter);
 const out={};
 if(obj==null)return out;
@@ -1044,51 +1157,57 @@ if(isSafeKey(nk))out[nk]=v;
 }
 return out;
 }
-function mapValues(obj,iter=(v)=>v){
+function mapValues(
+obj,
+iter=((v)=>v)
+){
 const fn=toIteratee(iter);
 const out={};
 if(obj==null)return out;
 for(const[k,v]of Object.entries(obj)){
-if(isSafeKey(k))out[k]=fn(v,k,obj);
+if(isSafeKey(k))(out)[k]=fn(v,k,obj);
 }
 return out;
 }
 function mergeWith(target,...args){
-const customizer=typeof args[args.length-1]==='function'?args.pop():undefined;
+const customizer=typeof args[args.length-1]==='function'?(args.pop()):undefined;
 if(!isObjectLike(target))return target;
 for(const src of args){
 if(!isObjectLike(src))continue;
 for(const k of Object.keys(src)){
 if(!isSafeKey(k))continue;
 const sv=src[k];
-const tv=target[k];
+const tv=(target)[k];
 if(customizer){
 const res=customizer(tv,sv,k,target,src);
 if(res!==undefined){
-target[k]=res;
+(target)[k]=res;
 continue;
 }
 }
 if(Array.isArray(sv)){
-target[k]=mergeWith(Array.isArray(tv)?tv:[],sv,customizer);
+(target)[k]=mergeWith(Array.isArray(tv)?tv:[],sv,customizer);
 }else if(isPlainObject(sv)){
-target[k]=mergeWith(isPlainObject(tv)?tv:{},sv,customizer);
+(target)[k]=mergeWith(isPlainObject(tv)?tv:{},sv,customizer);
 }else if(sv!==undefined){
-target[k]=sv;
+(target)[k]=sv;
 }
 }
 }
 return target;
 }
 const merge=(target,...sources)=>mergeWith(target,...sources);
-function pick(obj,...paths){
+function pick(
+obj,
+...paths
+){
 const out={};
 if(obj==null)return out;
 const flat=paths.length===1&&Array.isArray(paths[0])?paths[0]:paths.flat();
 for(let i=0;i<flat.length;i++){
 const p=flat[i];
 if(typeof p==='string'&&!p.includes('.')&&!p.includes('[')){
-if(isSafeKey(p)&&p in Object(obj))out[p]=obj[p];
+if(isSafeKey(p)&&p in Object(obj))(out)[p]=(obj)[p];
 continue;
 }
 const ks=toPath(p);
@@ -1096,14 +1215,20 @@ if(ks.length&&hasIn(obj,ks))baseSet(out,ks,baseGet(obj,ks));
 }
 return out;
 }
-function pickBy(obj,pred=Boolean){
+function pickBy(
+obj,
+pred=Boolean
+){
 const fn=toIteratee(pred);
 const out={};
 if(obj==null)return out;
-for(const[k,v]of Object.entries(obj))if(isSafeKey(k)&&fn(v,k))out[k]=v;
+for(const[k,v]of Object.entries(obj))if(isSafeKey(k)&&fn(v,k))(out)[k]=v;
 return out;
 }
-function omit(obj,...paths){
+function omit(
+obj,
+...paths
+){
 if(obj==null)return{};
 const flat=paths.flat();
 const simpleSet=new Set();
@@ -1115,12 +1240,15 @@ else if(ks.length>1)deepPaths.push(ks);
 }
 const out={};
 for(const[k,v]of Object.entries(obj)){
-if(isSafeKey(k)&&!simpleSet.has(k))out[k]=v;
+if(isSafeKey(k)&&!simpleSet.has(k))(out)[k]=v;
 }
 for(const ks of deepPaths)unset(out,ks);
 return out;
 }
-function omitBy(obj,pred=Boolean){
+function omitBy(
+obj,
+pred=Boolean
+){
 const fn=toIteratee(pred);
 return pickBy(obj,(v,k)=>!fn(v,k));
 }
@@ -1135,10 +1263,19 @@ return resolved.call(parent);
 return resolved;
 }
 const set=(obj,path,value)=>baseSet(obj,path,value);
-const setWith=(obj,path,value,customizer)=>baseSet(obj,path,value,customizer);
-function transform(obj,iter,acc){
+const setWith=(
+obj,
+path,
+value,
+customizer
+)=>baseSet(obj,path,value,customizer);
+function transform(
+obj,
+iter,
+acc
+){
 const isArr=Array.isArray(obj);
-const resultObj=acc!==undefined?acc:isArr?[]:{};
+const resultObj=(acc!==undefined?acc:isArr?[]:{});
 if(obj==null)return resultObj;
 const fn=toIteratee(iter);
 for(const[k,v]of Object.entries(obj)){
@@ -1163,7 +1300,12 @@ return delete cur[lastKey];
 function update(obj,path,updater){
 return baseSet(obj,path,typeof updater==='function'?updater(baseGet(obj,path)):updater);
 }
-function updateWith(obj,path,updater,customizer){
+function updateWith(
+obj,
+path,
+updater,
+customizer
+){
 return baseSet(obj,path,typeof updater==='function'?updater(baseGet(obj,path)):updater,customizer);
 }
 const values=(obj)=>(obj==null?[]:Object.values(Object(obj)));
@@ -1180,7 +1322,10 @@ if(!isSafeKey(k))continue;
 if(!setA.has(k)){
 added[k]=b[k];
 }else if(!baseIsEqual(a[k],b[k])){
-changed[k]=isPlainObject(a[k])&&isPlainObject(b[k])?diff(a[k],b[k]):{from:a[k],to:b[k]};
+changed[k]=
+isPlainObject(a[k])&&isPlainObject(b[k])
+?diff(a[k],b[k])
+:{from:a[k],to:b[k]};
 }
 }
 for(const k of keysA){
@@ -1193,7 +1338,7 @@ if(Array.isArray(value)){
 const cleaned=value
 .map((item)=>prune(item,{removeEmptyStrings,removeEmptyContainers}))
 .filter((item)=>item!==undefined);
-return removeEmptyContainers&&cleaned.length===0?undefined:cleaned;
+return(removeEmptyContainers&&cleaned.length===0?undefined:cleaned);
 }
 if(isPlainObject(value)){
 const out={};
@@ -1202,10 +1347,10 @@ if(!isSafeKey(k))continue;
 const cleaned=prune(v,{removeEmptyStrings,removeEmptyContainers});
 if(cleaned!==undefined)out[k]=cleaned;
 }
-return removeEmptyContainers&&Object.keys(out).length===0?undefined:out;
+return(removeEmptyContainers&&Object.keys(out).length===0?undefined:out);
 }
 if(value===null||value===undefined)return undefined;
-if(removeEmptyStrings&&value==='')return undefined;
+if(removeEmptyStrings&&(value)==='')return undefined;
 return value;
 }
 function flattenObject(obj,prefix='',sep='.'){
@@ -1286,8 +1431,10 @@ return padStart(padEnd(s,s.length+(total-left),chars),length,chars);
 const padStart=(str='',length=0,chars=' ')=>String(str??'').padStart(length,chars);
 const padEnd=(str='',length=0,chars=' ')=>String(str??'').padEnd(length,chars);
 const repeat=(str='',n=1)=>(n>0?String(str??'').repeat(Math.trunc(n)):'');
-const replace=(str='',pattern,replacement)=>String(str??'').replace(pattern,replacement);
-const split=(str='',sep,limit)=>String(str??'').split(sep,limit);
+const replace=(str,pattern,replacement)=>
+String(str??'').replace(pattern,replacement);
+const split=(str,sep,limit)=>
+String(str??'').split(sep,limit);
 const toLower=(str='')=>String(str??'').toLowerCase();
 const toUpper=(str='')=>String(str??'').toUpperCase();
 function trim(str='',chars){
@@ -1306,7 +1453,10 @@ const s=String(str??'');
 if(chars===undefined)return s.trimEnd();
 return s.replace(new RegExp(`[${escapeRegExp(chars)}]+$`,'g'),'');
 }
-function truncate(str='',{length=30,omission='...',separator}={}){
+function truncate(
+str='',
+{length=30,omission='...',separator}={}
+){
 const s=String(str??'');
 if(s.length<=length)return s;
 const end=Math.max(0,length-omission.length);
@@ -1365,7 +1515,8 @@ function(...args){
 return fn.apply(this,args.slice(0,Math.max(0,Math.trunc(n))));
 };
 const unary=(fn)=>ary(fn,1);
-const bind=(fn,thisArg,...partials)=>fn.bind(thisArg,...partials);
+const bind=(fn,thisArg,...partials)=>
+fn.bind(thisArg,...partials);
 function curry(fn,arity=fn.length){
 return function curried(...args){
 if(args.length>=arity)return fn.apply(this,args);
@@ -1378,7 +1529,11 @@ if(args.length>=arity)return fn.apply(this,args.slice(-arity));
 return(...more)=>curried.apply(this,[...more,...args]);
 };
 }
-function debounce(fn,wait=0,{leading=false,trailing=true,maxWait}={}){
+function debounce(
+fn,
+wait=0,
+{leading=false,trailing=true,maxWait}={}
+){
 let timer=null;
 let lastArgs=null;
 let lastThis=null;
@@ -1394,7 +1549,7 @@ result=fn.apply(ctx,args);
 return result;
 };
 const startTimer=(delay)=>{
-clearTimeout(timer);
+if(timer)clearTimeout(timer);
 timer=setTimeout(onTimeout,delay);
 };
 const remainingWait=(time)=>{
@@ -1417,6 +1572,7 @@ lastArgs=lastThis=null;
 return result;
 }
 startTimer(remainingWait(time));
+return result;
 };
 function debounced(...args){
 const time=Date.now();
@@ -1437,23 +1593,34 @@ if(timer===null)startTimer(wait);
 return result;
 }
 debounced.cancel=()=>{
-clearTimeout(timer);
+if(timer)clearTimeout(timer);
 timer=null;
 lastArgs=lastThis=null;
 lastCallTime=lastInvokeTime=0;
 };
-debounced.flush=()=>(timer===null?result:(clearTimeout(timer),(timer=null),trailing&&lastArgs?invoke(Date.now()):result));
+debounced.flush=()=>
+timer===null
+?result
+:(clearTimeout(timer),(timer=null),trailing&&lastArgs?invoke(Date.now()):result);
 return debounced;
 }
-const throttle=(fn,wait=0,{leading=true,trailing=true}={})=>
-debounce(fn,wait,{leading,trailing,maxWait:wait});
-const defer=(fn,...args)=>setTimeout(()=>fn(...args),1);
-const delay=(fn,wait,...args)=>setTimeout(()=>fn(...args),wait);
+const throttle=(
+fn,
+wait=0,
+{leading=true,trailing=true}={}
+)=>debounce(fn,wait,{leading,trailing,maxWait:wait});
+const defer=(fn,...args)=>
+setTimeout(()=>fn(...args),1);
+const delay=(fn,wait,...args)=>
+setTimeout(()=>fn(...args),wait);
 const flip=(fn)=>
 function(...args){
 return fn.apply(this,args.reverse());
 };
-function memoize(fn,options){
+function memoize(
+fn,
+options
+){
 const opts=typeof options==='function'?{resolver:options}:options||{};
 const{resolver,ttl,maxSize}=opts;
 const cache=new Map();
@@ -1486,7 +1653,10 @@ function(...args){
 return!pred.apply(this,args);
 };
 const once=(fn)=>before(2,fn);
-const overArgs=(fn,...transforms)=>{
+const overArgs=(
+fn,
+...transforms
+)=>{
 const fns=transforms.flat();
 return function(...args){
 return fn.apply(this,args.map((a,i)=>(fns[i]?fns[i](a):a)));
@@ -1518,7 +1688,8 @@ function(args){
 return fn.apply(this,Array.isArray(args)?args:[]);
 };
 const wrap=(value,wrapper)=>partial(wrapper,value);
-const sleep=(ms)=>new Promise((resolve)=>setTimeout(resolve,Math.max(0,ms)));
+const sleep=(ms)=>
+new Promise((resolve)=>setTimeout(resolve,Math.max(0,ms)));
 function timeout(promise,ms,message=`Timed out after ${ms}ms`){
 let timer;
 return Promise.race([
@@ -1528,7 +1699,10 @@ timer=setTimeout(()=>reject(new Error(message)),Math.max(0,ms));
 }),
 ]).finally(()=>clearTimeout(timer));
 }
-async function retry(fn,{attempts=3,delay=200,backoff=2,onRetry}={}){
+async function retry(
+fn,
+{attempts=3,delay=200,backoff=2,onRetry}={}
+){
 let lastError;
 for(let attempt=1;attempt<=Math.max(1,attempts);attempt++){
 try{
@@ -1543,7 +1717,11 @@ if(waitMs>0)await sleep(waitMs);
 }
 throw lastError;
 }
-async function pMap(items,mapper,{concurrency=5}={}){
+async function pMap(
+items,
+mapper,
+{concurrency=5}={}
+){
 const list=Array.from(items||[]);
 const results=new Array(list.length);
 const limit=Math.max(1,Math.min(Math.trunc(concurrency),list.length||1));
@@ -1557,12 +1735,15 @@ results[current]=await mapper(list[current],current,list);
 await Promise.all(Array.from({length:limit},worker));
 return results;
 }
-function debounceAsync(fn,wait=200){
+function debounceAsync(
+fn,
+wait=200
+){
 let timer=null;
 let pending=[];
 return function(...args){
 return new Promise((resolve,reject)=>{
-clearTimeout(timer);
+if(timer)clearTimeout(timer);
 pending.push({resolve,reject});
 timer=setTimeout(async()=>{
 const waiters=pending;
@@ -1577,7 +1758,10 @@ waiters.forEach((w)=>w.reject(err));
 });
 };
 }
-function throttleAsync(fn,wait=200){
+function throttleAsync(
+fn,
+wait=200
+){
 let lastRun=0;
 let inFlight=null;
 return async function(...args){
@@ -1594,7 +1778,10 @@ inFlight=null;
 }
 };
 }
-async function tryCatch(fnOrPromise,...args){
+async function tryCatch(
+fnOrPromise,
+...args
+){
 try{
 const res=typeof fnOrPromise==='function'?await fnOrPromise(...args):await fnOrPromise;
 return[null,res];
@@ -1630,7 +1817,8 @@ if(val!==undefined)total+=Number(val);
 return total;
 }
 const mean=(arr)=>(Array.isArray(arr)&&arr.length?sum(arr)/arr.length:NaN);
-const meanBy=(arr,iter)=>(Array.isArray(arr)&&arr.length?sumBy(arr,iter)/arr.length:NaN);
+const meanBy=(arr,iter)=>
+Array.isArray(arr)&&arr.length?sumBy(arr,iter)/arr.length:NaN;
 function max(arr){
 if(!Array.isArray(arr)||!arr.length)return undefined;
 let best=arr[0];
@@ -1744,12 +1932,15 @@ if(pred.apply(this,args))return transform.apply(this,args);
 }
 };
 }
-const conforms=(source)=>(obj)=>{
+const conforms=
+(source)=>
+(obj)=>{
 if(obj==null)return false;
 return Object.keys(source).every((k)=>typeof source[k]==='function'&&Boolean(source[k](obj[k])));
 };
 const constant=(value)=>()=>value;
-const defaultTo=(value,defaultValue)=>(value==null||Number.isNaN(value)?defaultValue:value);
+const defaultTo=(value,defaultValue)=>
+value==null||Number.isNaN(value)?defaultValue:value;
 const flow=(...funcs)=>{
 const fns=funcs.flat();
 return function(...args){
@@ -1759,35 +1950,43 @@ for(let i=1;i<fns.length;i++)result=fns[i].call(this,result);
 return result;
 };
 };
-const flowRight=(...funcs)=>flow(...funcs.flat().reverse());
+const flowRight=(...funcs)=>
+flow(...funcs.flat().reverse());
 const identity=(value)=>value;
 const iteratee=(value)=>toIteratee(value);
 const matches=(source)=>(obj)=>baseIsMatch(obj,source);
 const matchesProperty=(path,srcValue)=>toIteratee([path,srcValue]);
-const method=(path,...args)=>(obj)=>{
+const method=
+(path,...args)=>
+(obj)=>{
 const fn=baseGet(obj,path);
 return typeof fn==='function'?fn.apply(obj,args):undefined;
 };
-const methodOf=(obj,...args)=>(path)=>{
+const methodOf=
+(obj,...args)=>
+(path)=>{
 const fn=baseGet(obj,path);
 return typeof fn==='function'?fn.apply(obj,args):undefined;
 };
 const noop=()=>{};
-const nthArg=(n=0)=>(...args)=>args.at(Math.trunc(n));
+const nthArg=
+(n=0)=>
+(...args)=>
+args.at(Math.trunc(n));
 const over=(...iteratees)=>{
-const fns=iteratees.flat().map(toIteratee);
+const fns=iteratees.flat().map((it)=>toIteratee(it));
 return function(...args){
 return fns.map((fn)=>fn.apply(this,args));
 };
 };
 const overEvery=(...predicates)=>{
-const fns=predicates.flat().map(toIteratee);
+const fns=predicates.flat().map((it)=>toIteratee(it));
 return function(...args){
 return fns.every((fn)=>Boolean(fn.apply(this,args)));
 };
 };
 const overSome=(...predicates)=>{
-const fns=predicates.flat().map(toIteratee);
+const fns=predicates.flat().map((it)=>toIteratee(it));
 return function(...args){
 return fns.some((fn)=>Boolean(fn.apply(this,args)));
 };
@@ -1835,7 +2034,8 @@ const out={};
 for(const[k,v]of params.entries()){
 if(!isSafeKey(k))continue;
 if(Object.prototype.hasOwnProperty.call(out,k)){
-out[k]=Array.isArray(out[k])?[...out[k],v]:[out[k],v];
+const existing=out[k];
+out[k]=Array.isArray(existing)?[...existing,v]:[existing,v];
 }else{
 out[k]=v;
 }
@@ -1872,7 +2072,7 @@ valueOf:()=>value,
 toJSON:()=>value,
 };
 }
-const VERSION='1.0.0';
+const VERSION='1.0.1';
 const ft={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,after,before,curry,curryRight,debounce,memoize,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,randomInt,formatDuration,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,thru};
 export { VERSION, clone, isEmpty, toArray, toNumber, toFinite, toInteger, toPlainObject, toString, safeJsonParse, castArray, cloneWith, cloneDeep, cloneDeepWith, conformsTo, eq, gt, gte, lt, lte, isArguments, isArray, isArrayBuffer, isArrayLikeObject, isBoolean, isDate, isElement, isEqual, isEqualWith, isError, isFinite, isFunction, isInteger, isMap, isMatch, isMatchWith, isNaN, isNative, isNil, isNull, isNumber, isObject, isRegExp, isSafeInteger, isSet, isString, isSymbol, isTypedArray, isUndefined, isWeakMap, isWeakSet, toLength, toSafeInteger, isDefined, isNonEmpty, isArrayLike, isLength, isPlainObject, isObjectLike, chunk, compact, difference, differenceBy, differenceWith, dropRight, dropWhile, dropRightWhile, findIndex, findLastIndex, fromPairs, intersection, intersectionBy, intersectionWith, pull, pullAt, remove, sortedIndex, sortedUniq, takeRight, takeWhile, takeRightWhile, uniqBy, uniqWith, unionBy, without, xor, xorBy, zip, zipObject, toggle, move, insertAt, removeAt, paginate, concat, drop, fill, head, first, flatten, flattenDeep, flattenDepth, indexOf, initial, join, last, lastIndexOf, nth, pullAll, reverse, slice, tail, take, uniq, union, unzip, forEach, forEachRight, map, filter, reject, find, findLast, every, some, reduce, reduceRight, countBy, groupBy, keyBy, groupMap, includes, invokeMap, orderBy, sortBy, partition, sample, shuffle, sampleSize, size, each, eachRight, indexBy, flatMap, flatMapDeep, flatMapDepth, assign, assignIn, defaults, defaultsDeep, toPairsIn, findKey, findLastKey, forIn, forOwn, functionsIn, has, hasIn, invert, invertBy, keysIn, mapKeys, mapValues, mergeWith, pick, pickBy, omit, omitBy, result, transform, unset, update, updateWith, diff, prune, flattenObject, unflattenObject, freezeDeep, extend, at, toPairs, entries, entriesIn, functions, get, keys, merge, set, setWith, values, valuesIn, pad, trim, trimStart, trimEnd, truncate, slugify, mask, truncateWords, formatBytes, words, lowerFirst, upperFirst, capitalize, camelCase, kebabCase, snakeCase, lowerCase, upperCase, startCase, deburr, endsWith, startsWith, escape, unescape, escapeRegExp, padStart, padEnd, repeat, replace, split, toLower, toUpper, stripHtml, after, before, curry, curryRight, debounce, memoize, ary, unary, bind, throttle, defer, delay, flip, negate, once, overArgs, partial, partialRight, rearg, rest, spread, wrap, timeout, retry, pMap, debounceAsync, throttleAsync, tryCatch, sleep, sum, sumBy, max, maxBy, min, minBy, median, percent, add, subtract, multiply, divide, ceil, floor, round, mean, meanBy, clamp, inRange, random, randomInt, formatDuration, now, attempt, cond, range, times, invariant, assertNever, parseQuery, buildQuery, conforms, constant, defaultTo, flow, flowRight, identity, iteratee, matches, matchesProperty, method, methodOf, noop, nthArg, over, overEvery, overSome, property, propertyOf, rangeRight, stubArray, stubFalse, stubObject, stubString, stubTrue, uniqueId, toPath, pipe, tap, chain, thru };
 export default ft;

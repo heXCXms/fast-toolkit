@@ -10,8 +10,8 @@ description: >-
 
 Follow these steps in order whenever adding a new utility function:
 
-## 1. Implement in the Appropriate Module (`src/<category>.js`)
-- Choose the matching module (`array.js`, `collection.js`, `object.js`, `string.js`, `lang.js`, `function.js`, `async.js`, `math.js`, `number.js`, `date.js`, `util.js`, or `seq.js`).
+## 1. Implement in the Appropriate Module (`src/<category>.ts`)
+- Choose the matching TypeScript module (`array.ts`, `collection.ts`, `object.ts`, `string.ts`, `lang.ts`, `function.ts`, `async.ts`, `math.ts`, `number.ts`, `date.ts`, `util.ts`, or `seq.ts`). Use erasable TypeScript syntax (interfaces, type aliases, parameter/return annotations, generics) compatible with Node's `stripTypeScriptTypes`.
 - Reuse shared helpers from `src/internal/helpers.js` (`isSafeKey`, `toPath`, `toIteratee`, `baseGet`, `baseSet`, `baseIsEqual`, `baseCloneDeep`).
 - Guard any dynamic property writes or key lookups with `isSafeKey(key)` to prevent prototype pollution.
 - Hoist any `RegExp` literals to module scope so repeated calls do not recompile expressions.

@@ -1,57 +1,71 @@
-import { baseIsEqual, toIteratee } from './internal/helpers.js';
+import { baseIsEqual, toIteratee } from './internal/helpers.ts';
+import type { Iteratee } from './internal/helpers.ts';
 
-export function chunk(arr, size = 1) {
+export type Comparator<T> = (a: T, b: T) => boolean;
+
+export interface PaginationResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+export function chunk<T>(arr: readonly T[], size = 1): T[][] {
   const len = Array.isArray(arr) ? arr.length : 0;
   const step = Math.trunc(size);
   if (!len || step < 1) return [];
-  const out = new Array(Math.ceil(len / step));
+  const out = new Array<T[]>(Math.ceil(len / step));
   for (let i = 0, idx = 0; i < len; i += step) out[idx++] = arr.slice(i, i + step);
   return out;
 }
 
-export function compact(arr) {
+export function compact<T>(arr: readonly (T | null | undefined | false | 0 | '')[]): T[] {
   if (!Array.isArray(arr)) return [];
-  const out = [];
-  for (let i = 0; i < arr.length; i++) if (arr[i]) out.push(arr[i]);
+  const out: T[] = [];
+  for (let i = 0; i < arr.length; i++) if (arr[i]) out.push(arr[i] as T);
   return out;
 }
 
-export const concat = (arr, ...values) => (Array.isArray(arr) ? arr : arr == null ? [] : [arr]).concat(...values);
+export const concat = <T>(arr: readonly T[], ...values: Array<T | readonly T[]>): T[] =>
+  (Array.isArray(arr) ? arr : arr == null ? [] : [arr]).concat(...(values as any[]));
 
-export function difference(arr, ...values) {
+export function difference<T>(arr: readonly T[], ...values: Array<readonly T[]>): T[] {
   if (!Array.isArray(arr) || !arr.length) return [];
-  const exclude = new Set();
+  const exclude = new Set<T>();
   for (let i = 0; i < values.length; i++) {
     const v = values[i];
     if (Array.isArray(v)) for (let j = 0; j < v.length; j++) exclude.add(v[j]);
   }
-  const out = [];
+  const out: T[] = [];
   for (let i = 0; i < arr.length; i++) if (!exclude.has(arr[i])) out.push(arr[i]);
   return out;
 }
 
-export function differenceBy(arr, values, iter = (x) => x) {
+export function differenceBy<T>(arr: readonly T[], values: readonly T[], iter: Iteratee<T> = (x) => x): T[] {
   if (!Array.isArray(arr)) return [];
   const fn = toIteratee(iter);
   const exclude = new Set((Array.isArray(values) ? values : []).map(fn));
   return arr.filter((item) => !exclude.has(fn(item)));
 }
 
-export function differenceWith(arr, values, comparator = baseIsEqual) {
+export function differenceWith<T>(arr: readonly T[], values: readonly T[], comparator: Comparator<T> = baseIsEqual): T[] {
   if (!Array.isArray(arr)) return [];
   const list = Array.isArray(values) ? values : [];
   return arr.filter((a) => !list.some((b) => comparator(a, b)));
 }
 
-export const drop = (arr, n = 1) => (Array.isArray(arr) ? arr.slice(Math.max(Math.trunc(n), 0)) : []);
+export const drop = <T>(arr: readonly T[], n = 1): T[] => (Array.isArray(arr) ? arr.slice(Math.max(Math.trunc(n), 0)) : []);
 
-export function dropRight(arr, n = 1) {
+export function dropRight<T>(arr: readonly T[], n = 1): T[] {
   if (!Array.isArray(arr)) return [];
   const count = Math.max(Math.trunc(n), 0);
   return count >= arr.length ? [] : arr.slice(0, arr.length - count);
 }
 
-export function dropWhile(arr, pred) {
+export function dropWhile<T>(arr: readonly T[], pred: Iteratee<T, boolean>): T[] {
   if (!Array.isArray(arr)) return [];
   const fn = toIteratee(pred);
   let i = 0;
@@ -59,7 +73,7 @@ export function dropWhile(arr, pred) {
   return arr.slice(i);
 }
 
-export function dropRightWhile(arr, pred) {
+export function dropRightWhile<T>(arr: readonly T[], pred: Iteratee<T, boolean>): T[] {
   if (!Array.isArray(arr)) return [];
   const fn = toIteratee(pred);
   let i = arr.length - 1;
@@ -67,9 +81,10 @@ export function dropRightWhile(arr, pred) {
   return arr.slice(0, i + 1);
 }
 
-export const fill = (arr, value, start = 0, end) => (Array.isArray(arr) ? arr.fill(value, start, end) : []);
+export const fill = <T>(arr: T[], value: T, start = 0, end?: number): T[] =>
+  Array.isArray(arr) ? arr.fill(value, start, end) : [];
 
-export function findIndex(arr, pred, fromIndex = 0) {
+export function findIndex<T>(arr: readonly T[], pred: Iteratee<T, boolean>, fromIndex = 0): number {
   if (!Array.isArray(arr)) return -1;
   const fn = toIteratee(pred);
   const start = fromIndex < 0 ? Math.max(arr.length + fromIndex, 0) : fromIndex;
@@ -77,23 +92,29 @@ export function findIndex(arr, pred, fromIndex = 0) {
   return -1;
 }
 
-export function findLastIndex(arr, pred, fromIndex) {
+export function findLastIndex<T>(arr: readonly T[], pred: Iteratee<T, boolean>, fromIndex?: number): number {
   if (!Array.isArray(arr)) return -1;
   const fn = toIteratee(pred);
-  const start = fromIndex === undefined ? arr.length - 1 : fromIndex < 0 ? Math.max(arr.length + fromIndex, 0) : Math.min(fromIndex, arr.length - 1);
+  const start =
+    fromIndex === undefined
+      ? arr.length - 1
+      : fromIndex < 0
+      ? Math.max(arr.length + fromIndex, 0)
+      : Math.min(fromIndex, arr.length - 1);
   for (let i = start; i >= 0; i--) if (fn(arr[i], i, arr)) return i;
   return -1;
 }
 
-export const head = (arr) => (Array.isArray(arr) && arr.length ? arr[0] : undefined);
+export const head = <T>(arr: readonly T[]): T | undefined => (Array.isArray(arr) && arr.length ? arr[0] : undefined);
 export const first = head;
 
-export const flatten = (arr) => (Array.isArray(arr) ? arr.flat(1) : []);
-export const flattenDeep = (arr) => (Array.isArray(arr) ? arr.flat(Infinity) : []);
-export const flattenDepth = (arr, depth = 1) => (Array.isArray(arr) ? arr.flat(depth) : []);
+export const flatten = <T>(arr: ReadonlyArray<T | readonly T[]>): T[] => (Array.isArray(arr) ? (arr.flat(1) as T[]) : []);
+export const flattenDeep = (arr: readonly unknown[]): unknown[] => (Array.isArray(arr) ? arr.flat(Infinity) : []);
+export const flattenDepth = (arr: readonly unknown[], depth = 1): unknown[] =>
+  Array.isArray(arr) ? arr.flat(depth) : [];
 
-export function fromPairs(pairs) {
-  const out = {};
+export function fromPairs<V = unknown>(pairs: ReadonlyArray<readonly [PropertyKey, V]>): Record<string, V> {
+  const out: Record<string, V> = {};
   if (!Array.isArray(pairs)) return out;
   for (const pair of pairs) {
     if (Array.isArray(pair) && pair.length >= 1) {
@@ -104,33 +125,40 @@ export function fromPairs(pairs) {
   return out;
 }
 
-export const indexOf = (arr, value, fromIndex = 0) => (Array.isArray(arr) ? arr.indexOf(value, fromIndex) : -1);
-export const initial = (arr) => (Array.isArray(arr) && arr.length > 1 ? arr.slice(0, -1) : []);
+export const indexOf = <T>(arr: readonly T[], value: T, fromIndex = 0): number =>
+  Array.isArray(arr) ? arr.indexOf(value, fromIndex) : -1;
+export const initial = <T>(arr: readonly T[]): T[] => (Array.isArray(arr) && arr.length > 1 ? arr.slice(0, -1) : []);
 
-export function intersection(...arrays) {
+export function intersection<T>(...arrays: Array<readonly T[]>): T[] {
   if (!arrays.length || !Array.isArray(arrays[0])) return [];
   const sets = arrays.slice(1).map((a) => new Set(Array.isArray(a) ? a : []));
   return uniq(arrays[0]).filter((item) => sets.every((s) => s.has(item)));
 }
 
-export function intersectionBy(arr, values, iter = (x) => x) {
+export function intersectionBy<T>(arr: readonly T[], values: readonly T[], iter: Iteratee<T> = (x) => x): T[] {
   if (!Array.isArray(arr) || !Array.isArray(values)) return [];
   const fn = toIteratee(iter);
   const set = new Set(values.map(fn));
   return uniqBy(arr, fn).filter((item) => set.has(fn(item)));
 }
 
-export function intersectionWith(arr, values, comparator = baseIsEqual) {
+export function intersectionWith<T>(
+  arr: readonly T[],
+  values: readonly T[],
+  comparator: Comparator<T> = baseIsEqual
+): T[] {
   if (!Array.isArray(arr) || !Array.isArray(values)) return [];
   return uniqWith(arr, comparator).filter((a) => values.some((b) => comparator(a, b)));
 }
 
-export const join = (arr, sep = ',') => (Array.isArray(arr) ? arr.join(sep) : '');
-export const last = (arr) => (Array.isArray(arr) && arr.length ? arr[arr.length - 1] : undefined);
-export const lastIndexOf = (arr, value, fromIndex) => (Array.isArray(arr) ? (fromIndex === undefined ? arr.lastIndexOf(value) : arr.lastIndexOf(value, fromIndex)) : -1);
-export const nth = (arr, n = 0) => (Array.isArray(arr) ? arr.at(Math.trunc(n)) : undefined);
+export const join = (arr: readonly unknown[], sep = ','): string => (Array.isArray(arr) ? arr.join(sep) : '');
+export const last = <T>(arr: readonly T[]): T | undefined =>
+  Array.isArray(arr) && arr.length ? arr[arr.length - 1] : undefined;
+export const lastIndexOf = <T>(arr: readonly T[], value: T, fromIndex?: number): number =>
+  Array.isArray(arr) ? (fromIndex === undefined ? arr.lastIndexOf(value) : arr.lastIndexOf(value, fromIndex)) : -1;
+export const nth = <T>(arr: readonly T[], n = 0): T | undefined => (Array.isArray(arr) ? arr.at(Math.trunc(n)) : undefined);
 
-export function pull(arr, ...values) {
+export function pull<T>(arr: T[], ...values: T[]): T[] {
   if (!Array.isArray(arr)) return arr;
   const set = new Set(values);
   let write = 0;
@@ -139,9 +167,10 @@ export function pull(arr, ...values) {
   return arr;
 }
 
-export const pullAll = (arr, values = []) => pull(arr, ...(Array.isArray(values) ? values : []));
+export const pullAll = <T>(arr: T[], values: readonly T[] = []): T[] =>
+  pull(arr, ...(Array.isArray(values) ? values : []));
 
-export function pullAt(arr, ...indexes) {
+export function pullAt<T>(arr: T[], ...indexes: Array<number | readonly number[]>): T[] {
   if (!Array.isArray(arr)) return [];
   const flat = indexes.flat().map(Number);
   const pulled = flat.map((idx) => arr[idx]);
@@ -152,8 +181,8 @@ export function pullAt(arr, ...indexes) {
   return pulled;
 }
 
-export function remove(arr, pred) {
-  const removed = [];
+export function remove<T>(arr: T[], pred: Iteratee<T, boolean>): T[] {
+  const removed: T[] = [];
   if (!Array.isArray(arr)) return removed;
   const fn = toIteratee(pred);
   let write = 0;
@@ -165,10 +194,11 @@ export function remove(arr, pred) {
   return removed;
 }
 
-export const reverse = (arr) => (Array.isArray(arr) ? arr.reverse() : arr);
-export const slice = (arr, start = 0, end) => (Array.isArray(arr) ? arr.slice(start, end) : []);
+export const reverse = <T>(arr: T[]): T[] => (Array.isArray(arr) ? arr.reverse() : arr);
+export const slice = <T>(arr: readonly T[], start = 0, end?: number): T[] =>
+  Array.isArray(arr) ? arr.slice(start, end) : [];
 
-export function sortedIndex(arr, value) {
+export function sortedIndex<T>(arr: readonly T[], value: T): number {
   if (!Array.isArray(arr)) return 0;
   let low = 0;
   let high = arr.length;
@@ -180,23 +210,24 @@ export function sortedIndex(arr, value) {
   return low;
 }
 
-export function sortedUniq(arr) {
+export function sortedUniq<T>(arr: readonly T[]): T[] {
   if (!Array.isArray(arr) || !arr.length) return [];
   const out = [arr[0]];
   for (let i = 1; i < arr.length; i++) if (!Object.is(arr[i], arr[i - 1])) out.push(arr[i]);
   return out;
 }
 
-export const tail = (arr) => (Array.isArray(arr) && arr.length > 1 ? arr.slice(1) : []);
-export const take = (arr, n = 1) => (Array.isArray(arr) ? arr.slice(0, Math.max(Math.trunc(n), 0)) : []);
+export const tail = <T>(arr: readonly T[]): T[] => (Array.isArray(arr) && arr.length > 1 ? arr.slice(1) : []);
+export const take = <T>(arr: readonly T[], n = 1): T[] =>
+  Array.isArray(arr) ? arr.slice(0, Math.max(Math.trunc(n), 0)) : [];
 
-export function takeRight(arr, n = 1) {
+export function takeRight<T>(arr: readonly T[], n = 1): T[] {
   if (!Array.isArray(arr)) return [];
   const count = Math.max(Math.trunc(n), 0);
   return count === 0 ? [] : arr.slice(-count);
 }
 
-export function takeWhile(arr, pred) {
+export function takeWhile<T>(arr: readonly T[], pred: Iteratee<T, boolean>): T[] {
   if (!Array.isArray(arr)) return [];
   const fn = toIteratee(pred);
   let i = 0;
@@ -204,7 +235,7 @@ export function takeWhile(arr, pred) {
   return arr.slice(0, i);
 }
 
-export function takeRightWhile(arr, pred) {
+export function takeRightWhile<T>(arr: readonly T[], pred: Iteratee<T, boolean>): T[] {
   if (!Array.isArray(arr)) return [];
   const fn = toIteratee(pred);
   let i = arr.length - 1;
@@ -212,13 +243,13 @@ export function takeRightWhile(arr, pred) {
   return arr.slice(i + 1);
 }
 
-export const uniq = (arr) => (Array.isArray(arr) ? Array.from(new Set(arr)) : []);
+export const uniq = <T>(arr: readonly T[]): T[] => (Array.isArray(arr) ? Array.from(new Set(arr)) : []);
 
-export function uniqBy(arr, iter = (x) => x) {
+export function uniqBy<T>(arr: readonly T[], iter: Iteratee<T> = (x) => x): T[] {
   if (!Array.isArray(arr)) return [];
   const fn = toIteratee(iter);
-  const seen = new Set();
-  const out = [];
+  const seen = new Set<unknown>();
+  const out: T[] = [];
   for (let i = 0; i < arr.length; i++) {
     const k = fn(arr[i], i, arr);
     if (!seen.has(k)) {
@@ -229,65 +260,66 @@ export function uniqBy(arr, iter = (x) => x) {
   return out;
 }
 
-export function uniqWith(arr, comparator = baseIsEqual) {
+export function uniqWith<T>(arr: readonly T[], comparator: Comparator<T> = baseIsEqual): T[] {
   if (!Array.isArray(arr)) return [];
-  const out = [];
+  const out: T[] = [];
   for (const item of arr) {
     if (!out.some((existing) => comparator(item, existing))) out.push(item);
   }
   return out;
 }
 
-export const union = (...arrays) => uniq(arrays.flat());
+export const union = <T>(...arrays: Array<readonly T[]>): T[] => uniq(arrays.flat());
 
-export function unionBy(...args) {
-  const iter = typeof args[args.length - 1] === 'function' || typeof args[args.length - 1] === 'string' ? args.pop() : (x) => x;
-  return uniqBy(args.flat(), iter);
+export function unionBy<T = unknown>(...args: unknown[]): T[] {
+  const lastArg = args[args.length - 1];
+  const iter = typeof lastArg === 'function' || typeof lastArg === 'string' ? (args.pop() as Iteratee<T>) : (x: T) => x;
+  return uniqBy((args as T[][]).flat(), iter);
 }
 
-export function without(arr, ...values) {
+export function without<T>(arr: readonly T[], ...values: T[]): T[] {
   if (!Array.isArray(arr)) return [];
   const exclude = new Set(values);
   return arr.filter((v) => !exclude.has(v));
 }
 
-export function xor(...arrays) {
-  const counts = new Map();
+export function xor<T>(...arrays: Array<readonly T[]>): T[] {
+  const counts = new Map<T, number>();
   for (const arr of arrays) {
     if (!Array.isArray(arr)) continue;
     for (const item of uniq(arr)) counts.set(item, (counts.get(item) || 0) + 1);
   }
-  const out = [];
+  const out: T[] = [];
   for (const [k, c] of counts) if (c === 1) out.push(k);
   return out;
 }
 
-export function xorBy(...args) {
-  const iter = args.pop();
+export function xorBy<T = unknown>(...args: unknown[]): T[] {
+  const iter = args.pop() as Iteratee<T>;
   const fn = toIteratee(iter);
-  const counts = new Map();
-  const values = new Map();
+  const counts = new Map<unknown, number>();
+  const values = new Map<unknown, T>();
   for (const arr of args) {
     if (!Array.isArray(arr)) continue;
-    for (const item of uniqBy(arr, fn)) {
+    for (const item of uniqBy(arr as T[], fn)) {
       const k = fn(item);
       counts.set(k, (counts.get(k) || 0) + 1);
       if (!values.has(k)) values.set(k, item);
     }
   }
-  const out = [];
-  for (const [k, c] of counts) if (c === 1) out.push(values.get(k));
+  const out: T[] = [];
+  for (const [k, c] of counts) if (c === 1) out.push(values.get(k) as T);
   return out;
 }
 
-export function zip(...arrays) {
+export function zip(...arrays: Array<readonly unknown[]>): unknown[][] {
   const cols = arrays.length;
   if (!cols) return [];
   let maxLen = 0;
   for (let c = 0; c < cols; c++) {
     if (Array.isArray(arrays[c]) && arrays[c].length > maxLen) maxLen = arrays[c].length;
   }
-  const out = new Array(maxLen);
+  const out = new Array<unknown[]>(maxLen);
   for (let i = 0; i < maxLen; i++) {
     const row = new Array(cols);
     for (let c = 0; c < cols; c++) row[c] = Array.isArray(arrays[c]) ? arrays[c][i] : undefined;
@@ -296,10 +328,10 @@ export function zip(...arrays) {
   return out;
 }
 
-export const unzip = (arr) => (Array.isArray(arr) && arr.length ? zip(...arr) : []);
+export const unzip = (arr: readonly unknown[][]): unknown[][] => (Array.isArray(arr) && arr.length ? zip(...arr) : []);
 
-export function zipObject(props = [], values = []) {
-  const out = {};
+export function zipObject<V = unknown>(props: readonly PropertyKey[] = [], values: readonly V[] = []): Record<string, V> {
+  const out: Record<string, V> = {};
   for (let i = 0; i < props.length; i++) {
     const k = String(props[i]);
     if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') out[k] = values[i];
@@ -310,7 +342,7 @@ export function zipObject(props = [], values = []) {
 /* ---------- Unique Modern Immutable Array Helpers ---------- */
 
 /** Immutably adds `item` if not present, or removes it if present (great for selection/tag UI state). */
-export function toggle(arr, item, by) {
+export function toggle<T>(arr: readonly T[], item: T, by?: Iteratee<T>): T[] {
   const list = Array.isArray(arr) ? arr : [];
   const fn = by ? toIteratee(by) : null;
   const target = fn ? fn(item) : item;
@@ -319,7 +351,7 @@ export function toggle(arr, item, by) {
 }
 
 /** Immutably moves an item from `fromIndex` to `toIndex` (ideal for drag-and-drop & reordering). */
-export function move(arr, fromIndex, toIndex) {
+export function move<T>(arr: readonly T[], fromIndex: number, toIndex: number): T[] {
   if (!Array.isArray(arr) || !arr.length) return [];
   const out = arr.slice();
   const from = fromIndex < 0 ? Math.max(out.length + fromIndex, 0) : Math.min(fromIndex, out.length - 1);
@@ -330,14 +362,14 @@ export function move(arr, fromIndex, toIndex) {
 }
 
 /** Immutably inserts items at `index`. */
-export function insertAt(arr, index, ...items) {
+export function insertAt<T>(arr: readonly T[], index: number, ...items: T[]): T[] {
   const list = Array.isArray(arr) ? arr : [];
   const i = index < 0 ? Math.max(list.length + index, 0) : Math.min(index, list.length);
   return [...list.slice(0, i), ...items, ...list.slice(i)];
 }
 
 /** Immutably removes the item at `index`. */
-export function removeAt(arr, index) {
+export function removeAt<T>(arr: readonly T[], index: number): T[] {
   if (!Array.isArray(arr) || !arr.length) return [];
   const i = index < 0 ? arr.length + index : index;
   if (i < 0 || i >= arr.length) return arr.slice();
@@ -345,7 +377,7 @@ export function removeAt(arr, index) {
 }
 
 /** Paginates an array and returns items plus metadata. */
-export function paginate(arr, page = 1, pageSize = 10) {
+export function paginate<T>(arr: readonly T[], page = 1, pageSize = 10): PaginationResult<T> {
   const list = Array.isArray(arr) ? arr : [];
   const size = Math.max(1, Math.trunc(pageSize));
   const total = list.length;

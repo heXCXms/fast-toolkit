@@ -4,7 +4,7 @@ This repository is **`fast-toolkit`**, a zero-dependency, TypeScript-first, high
 
 ## Core Invariants (Always Enforce)
 1. **Zero Dependencies:** Never add runtime `dependencies` or `devDependencies` to `package.json`. Build, test (`node --test`), benchmarking (`test/benchmark.mjs`), and size reporting (`scripts/build.mjs`) rely solely on Node built-ins.
-2. **TypeScript Parity:** Every public export in `src/*.js` MUST have matching, strict TypeScript type signatures in `types/index.d.ts` (and re-export cleanly via `src/index.js`).
+2. **TypeScript Parity:** Source code lives in `src/*.ts` (compiled cleanly with Node's built-in `stripTypeScriptTypes` — zero compiler dependencies). Every public export in `src/*.ts` MUST have matching, strict TypeScript signatures in `types/index.d.ts` (and re-export via `src/index.ts`).
 3. **Security First:**
    - Never use `eval()`, `new Function()`, or dynamic code-evaluating template compilers in `src/`.
    - All path/object-mutation utilities (`get`, `set`, `unset`, `merge`, `pick`, `omit`, `unflattenObject`, `fromPairs`, `zipObject`, `parseQuery`) MUST reject or skip `__proto__`, `constructor`, and `prototype` via `isSafeKey()`.

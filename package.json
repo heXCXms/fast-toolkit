@@ -115,10 +115,10 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs && node --test test/*.test.mjs",
-    "bench": "node scripts/build.mjs --quiet && node test/benchmark.mjs",
-    "size": "node scripts/build.mjs --report",
+    "build": "node --no-warnings scripts/build.mjs",
+    "test": "node --no-warnings scripts/build.mjs && node --test test/*.test.mjs",
+    "bench": "node --no-warnings scripts/build.mjs --quiet && node test/benchmark.mjs",
+    "size": "node --no-warnings scripts/build.mjs --report",
     "example": "node scripts/serve.mjs",
     "deploy:hosting": "npx.cmd -y firebase-tools@latest deploy --only hosting",
     "prepublishOnly": "npm run test"

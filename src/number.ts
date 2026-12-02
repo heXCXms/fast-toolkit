@@ -1,11 +1,11 @@
-export function clamp(number, lower, upper) {
+export function clamp(number: number, lower: number, upper?: number): number {
   if (upper === undefined) return Math.min(number, lower);
   const lo = Math.min(lower, upper);
   const hi = Math.max(lower, upper);
   return Math.min(Math.max(number, lo), hi);
 }
 
-export function inRange(number, start, end) {
+export function inRange(number: number, start: number, end?: number): boolean {
   if (end === undefined) {
     end = start;
     start = 0;
@@ -15,7 +15,7 @@ export function inRange(number, start, end) {
   return number >= lo && number < hi;
 }
 
-export function random(lower = 0, upper = 1, floating) {
+export function random(lower: number | boolean = 0, upper = 1, floating?: boolean): number {
   if (arguments.length === 1) {
     if (typeof lower === 'boolean') {
       floating = lower;
@@ -26,12 +26,12 @@ export function random(lower = 0, upper = 1, floating) {
       lower = 0;
     }
   }
-  const lo = Math.min(lower, upper);
-  const hi = Math.max(lower, upper);
+  const lo = Math.min(lower as number, upper);
+  const hi = Math.max(lower as number, upper);
   const isFloat = floating || !Number.isInteger(lo) || !Number.isInteger(hi);
   if (isFloat) return lo + Math.random() * (hi - lo);
   return Math.floor(Math.random() * (hi - lo + 1)) + lo;
 }
 
-/** Unique helper: guaranteed inclusive random integer between `min` and `max`. */
-export const randomInt = (min, max) => random(Math.ceil(min), Math.floor(max), false);
+/** Guaranteed inclusive random integer between `min` and `max`. */
+export const randomInt = (min: number, max: number): number => random(Math.ceil(min), Math.floor(max), false);

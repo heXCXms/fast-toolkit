@@ -17,7 +17,8 @@ function(...args){
 return fn.apply(this,args.slice(0,Math.max(0,Math.trunc(n))));
 };
 export const unary=(fn)=>ary(fn,1);
-export const bind=(fn,thisArg,...partials)=>fn.bind(thisArg,...partials);
+export const bind=(fn,thisArg,...partials)=>
+fn.bind(thisArg,...partials);
 export function curry(fn,arity=fn.length){
 return function curried(...args){
 if(args.length>=arity)return fn.apply(this,args);
@@ -30,7 +31,11 @@ if(args.length>=arity)return fn.apply(this,args.slice(-arity));
 return(...more)=>curried.apply(this,[...more,...args]);
 };
 }
-export function debounce(fn,wait=0,{leading=false,trailing=true,maxWait}={}){
+export function debounce(
+fn,
+wait=0,
+{leading=false,trailing=true,maxWait}={}
+){
 let timer=null;
 let lastArgs=null;
 let lastThis=null;
@@ -46,7 +51,7 @@ result=fn.apply(ctx,args);
 return result;
 };
 const startTimer=(delay)=>{
-clearTimeout(timer);
+if(timer)clearTimeout(timer);
 timer=setTimeout(onTimeout,delay);
 };
 const remainingWait=(time)=>{
@@ -69,6 +74,7 @@ lastArgs=lastThis=null;
 return result;
 }
 startTimer(remainingWait(time));
+return result;
 };
 function debounced(...args){
 const time=Date.now();
@@ -89,23 +95,34 @@ if(timer===null)startTimer(wait);
 return result;
 }
 debounced.cancel=()=>{
-clearTimeout(timer);
+if(timer)clearTimeout(timer);
 timer=null;
 lastArgs=lastThis=null;
 lastCallTime=lastInvokeTime=0;
 };
-debounced.flush=()=>(timer===null?result:(clearTimeout(timer),(timer=null),trailing&&lastArgs?invoke(Date.now()):result));
+debounced.flush=()=>
+timer===null
+?result
+:(clearTimeout(timer),(timer=null),trailing&&lastArgs?invoke(Date.now()):result);
 return debounced;
 }
-export const throttle=(fn,wait=0,{leading=true,trailing=true}={})=>
-debounce(fn,wait,{leading,trailing,maxWait:wait});
-export const defer=(fn,...args)=>setTimeout(()=>fn(...args),1);
-export const delay=(fn,wait,...args)=>setTimeout(()=>fn(...args),wait);
+export const throttle=(
+fn,
+wait=0,
+{leading=true,trailing=true}={}
+)=>debounce(fn,wait,{leading,trailing,maxWait:wait});
+export const defer=(fn,...args)=>
+setTimeout(()=>fn(...args),1);
+export const delay=(fn,wait,...args)=>
+setTimeout(()=>fn(...args),wait);
 export const flip=(fn)=>
 function(...args){
 return fn.apply(this,args.reverse());
 };
-export function memoize(fn,options){
+export function memoize(
+fn,
+options
+){
 const opts=typeof options==='function'?{resolver:options}:options||{};
 const{resolver,ttl,maxSize}=opts;
 const cache=new Map();
@@ -138,7 +155,10 @@ function(...args){
 return!pred.apply(this,args);
 };
 export const once=(fn)=>before(2,fn);
-export const overArgs=(fn,...transforms)=>{
+export const overArgs=(
+fn,
+...transforms
+)=>{
 const fns=transforms.flat();
 return function(...args){
 return fn.apply(this,args.map((a,i)=>(fns[i]?fns[i](a):a)));

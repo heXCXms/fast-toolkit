@@ -22,7 +22,7 @@ export*from'./number.js';
 export*from'./date.js';
 export*from'./util.js';
 export*from'./seq.js';
-export const VERSION='1.0.0';
+export const VERSION='1.0.1';
 const ft={
 VERSION,
 ...array,

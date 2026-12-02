@@ -1,22 +1,33 @@
 /** Unique modern Async & Concurrency utilities (zero dependencies). */
 
+export interface RetryOptions {
+  attempts?: number;
+  delay?: number;
+  backoff?: number;
+  onRetry?: (error: unknown, attempt: number, waitMs: number) => void;
+}
+
 /** Resolves after `ms` milliseconds. */
-export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+export const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 /** Rejects with a TimeoutError if `promise` does not settle within `ms` milliseconds. */
-export function timeout(promise, ms, message = `Timed out after ${ms}ms`) {
-  let timer;
+export function timeout<T>(promise: Promise<T>, ms: number, message = `Timed out after ${ms}ms`): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
   return Promise.race([
     Promise.resolve(promise),
-    new Promise((_, reject) => {
+    new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error(message)), Math.max(0, ms));
     }),
   ]).finally(() => clearTimeout(timer));
 }
 
 /** Retries an async function up to `attempts` times with optional linear or exponential backoff. */
-export async function retry(fn, { attempts = 3, delay = 200, backoff = 2, onRetry } = {}) {
-  let lastError;
+export async function retry<T>(
+  fn: (attempt: number) => Promise<T> | T,
+  { attempts = 3, delay = 200, backoff = 2, onRetry }: RetryOptions = {}
+): Promise<T> {
+  let lastError: unknown;
   for (let attempt = 1; attempt <= Math.max(1, attempts); attempt++) {
     try {
       return await fn(attempt);
@@ -32,13 +43,17 @@ export async function retry(fn, { attempts = 3, delay = 200, backoff = 2, onRetr
 }
 
 /** Maps over an iterable asynchronously with a bounded `concurrency` pool. */
-export async function pMap(items, mapper, { concurrency = 5 } = {}) {
+export async function pMap<T, R>(
+  items: Iterable<T>,
+  mapper: (item: T, index: number, array: T[]) => Promise<R> | R,
+  { concurrency = 5 }: { concurrency?: number } = {}
+): Promise<R[]> {
   const list = Array.from(items || []);
-  const results = new Array(list.length);
+  const results = new Array<R>(list.length);
   const limit = Math.max(1, Math.min(Math.trunc(concurrency), list.length || 1));
   let index = 0;
 
-  async function worker() {
+  async function worker(): Promise<void> {
     while (index < list.length) {
       const current = index++;
       results[current] = await mapper(list[current], current, list);
@@ -50,13 +65,16 @@ export async function pMap(items, mapper, { concurrency = 5 } = {}) {
 }
 
 /** Promise-aware debounce: returns a Promise resolved with the latest invocation's result. */
-export function debounceAsync(fn, wait = 200) {
-  let timer = null;
-  let pending = [];
+export function debounceAsync<T extends (...args: any[]) => Promise<any>>(
+  fn: T,
+  wait = 200
+): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending: Array<{ resolve: (v: any) => void; reject: (e: unknown) => void }> = [];
 
-  return function (...args) {
+  return function (this: unknown, ...args: Parameters<T>) {
     return new Promise((resolve, reject) => {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       pending.push({ resolve, reject });
       timer = setTimeout(async () => {
         const waiters = pending;
@@ -73,11 +91,14 @@ export function debounceAsync(fn, wait = 200) {
 }
 
 /** Promise-aware throttle: ensures at most one execution per `wait` interval and returns a Promise. */
-export function throttleAsync(fn, wait = 200) {
+export function throttleAsync<T extends (...args: any[]) => Promise<any>>(
+  fn: T,
+  wait = 200
+): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>> {
   let lastRun = 0;
-  let inFlight = null;
+  let inFlight: Promise<Awaited<ReturnType<T>>> | null = null;
 
-  return async function (...args) {
+  return async function (this: unknown, ...args: Parameters<T>) {
     const now = Date.now();
     if (inFlight && now - lastRun < wait) return inFlight;
     lastRun = now;
@@ -93,7 +114,10 @@ export function throttleAsync(fn, wait = 200) {
 }
 
 /** Go-style `[error, data]` tuple wrapper for sync or async functions without nested try/catch. */
-export async function tryCatch(fnOrPromise, ...args) {
+export async function tryCatch<T>(
+  fnOrPromise: Promise<T> | ((...args: any[]) => Promise<T> | T),
+  ...args: unknown[]
+): Promise<[Error, undefined] | [null, T]> {
   try {
     const res = typeof fnOrPromise === 'function' ? await fnOrPromise(...args) : await fnOrPromise;
     return [null, res];

@@ -15,12 +15,15 @@ if(pred.apply(this,args))return transform.apply(this,args);
 }
 };
 }
-export const conforms=(source)=>(obj)=>{
+export const conforms=
+(source)=>
+(obj)=>{
 if(obj==null)return false;
 return Object.keys(source).every((k)=>typeof source[k]==='function'&&Boolean(source[k](obj[k])));
 };
 export const constant=(value)=>()=>value;
-export const defaultTo=(value,defaultValue)=>(value==null||Number.isNaN(value)?defaultValue:value);
+export const defaultTo=(value,defaultValue)=>
+value==null||Number.isNaN(value)?defaultValue:value;
 export const flow=(...funcs)=>{
 const fns=funcs.flat();
 return function(...args){
@@ -30,35 +33,43 @@ for(let i=1;i<fns.length;i++)result=fns[i].call(this,result);
 return result;
 };
 };
-export const flowRight=(...funcs)=>flow(...funcs.flat().reverse());
+export const flowRight=(...funcs)=>
+flow(...funcs.flat().reverse());
 export const identity=(value)=>value;
 export const iteratee=(value)=>toIteratee(value);
 export const matches=(source)=>(obj)=>baseIsMatch(obj,source);
 export const matchesProperty=(path,srcValue)=>toIteratee([path,srcValue]);
-export const method=(path,...args)=>(obj)=>{
+export const method=
+(path,...args)=>
+(obj)=>{
 const fn=baseGet(obj,path);
 return typeof fn==='function'?fn.apply(obj,args):undefined;
 };
-export const methodOf=(obj,...args)=>(path)=>{
+export const methodOf=
+(obj,...args)=>
+(path)=>{
 const fn=baseGet(obj,path);
 return typeof fn==='function'?fn.apply(obj,args):undefined;
 };
 export const noop=()=>{};
-export const nthArg=(n=0)=>(...args)=>args.at(Math.trunc(n));
+export const nthArg=
+(n=0)=>
+(...args)=>
+args.at(Math.trunc(n));
 export const over=(...iteratees)=>{
-const fns=iteratees.flat().map(toIteratee);
+const fns=iteratees.flat().map((it)=>toIteratee(it));
 return function(...args){
 return fns.map((fn)=>fn.apply(this,args));
 };
 };
 export const overEvery=(...predicates)=>{
-const fns=predicates.flat().map(toIteratee);
+const fns=predicates.flat().map((it)=>toIteratee(it));
 return function(...args){
 return fns.every((fn)=>Boolean(fn.apply(this,args)));
 };
 };
 export const overSome=(...predicates)=>{
-const fns=predicates.flat().map(toIteratee);
+const fns=predicates.flat().map((it)=>toIteratee(it));
 return function(...args){
 return fns.some((fn)=>Boolean(fn.apply(this,args)));
 };
@@ -106,7 +117,8 @@ const out={};
 for(const[k,v]of params.entries()){
 if(!isSafeKey(k))continue;
 if(Object.prototype.hasOwnProperty.call(out,k)){
-out[k]=Array.isArray(out[k])?[...out[k],v]:[out[k],v];
+const existing=out[k];
+out[k]=Array.isArray(existing)?[...existing,v]:[existing,v];
 }else{
 out[k]=v;
 }

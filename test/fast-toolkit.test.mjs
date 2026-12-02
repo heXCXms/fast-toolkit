@@ -12,12 +12,13 @@ import { retry as subpathRetry } from '../dist/async.js';
 
 const require = createRequire(import.meta.url);
 const cjs = require('../dist/fast-toolkit.cjs');
+const pkg = require('../package.json');
 
 test('ESM, Bundle, Subpath, and CJS exports match', () => {
-  assert.equal(esm.VERSION, '1.0.0');
-  assert.equal(ft.VERSION, '1.0.0');
-  assert.equal(esmBundle.VERSION, '1.0.0');
-  assert.equal(cjs.VERSION, '1.0.0');
+  assert.equal(esm.VERSION, pkg.version);
+  assert.equal(ft.VERSION, pkg.version);
+  assert.equal(esmBundle.VERSION, pkg.version);
+  assert.equal(cjs.VERSION, pkg.version);
   assert.deepEqual(subpathChunk([1, 2, 3, 4], 2), [[1, 2], [3, 4]]);
   assert.equal(typeof subpathRetry, 'function');
   assert.deepEqual(cjs.chunk([1, 2, 3], 2), [[1, 2], [3]]);
@@ -26,7 +27,7 @@ test('ESM, Bundle, Subpath, and CJS exports match', () => {
   const ctx = { window: {}, globalThis: null, setTimeout, clearTimeout, Date, Math, Object, Array, Map, Set, WeakMap, RegExp, Error, Promise, URLSearchParams };
   ctx.globalThis = ctx;
   vm.runInNewContext(browserCode, ctx);
-  assert.equal(ctx.FastToolkit.VERSION, '1.0.0');
+  assert.equal(ctx.FastToolkit.VERSION, pkg.version);
   assert.deepEqual(Array.from(ctx._ft.chunk([1, 2, 3, 4], 2), (sub) => Array.from(sub)), [[1, 2], [3, 4]]);
 });
 

@@ -3,7 +3,7 @@ export function assign(target,...sources){
 if(!isObjectLike(target))return target;
 for(const src of sources){
 if(!isObjectLike(src))continue;
-for(const k of Object.keys(src))if(isSafeKey(k))target[k]=src[k];
+for(const k of Object.keys(src))if(isSafeKey(k))(target)[k]=src[k];
 }
 return target;
 }
@@ -11,18 +11,19 @@ export function assignIn(target,...sources){
 if(!isObjectLike(target))return target;
 for(const src of sources){
 if(!isObjectLike(src))continue;
-for(const k in src)if(isSafeKey(k))target[k]=src[k];
+for(const k in src)if(isSafeKey(k))(target)[k]=src[k];
 }
 return target;
 }
 export const extend=assignIn;
-export const at=(obj,...paths)=>paths.flat().map((p)=>baseGet(obj,p));
+export const at=(obj,...paths)=>
+(paths.flat()).map((p)=>baseGet(obj,p));
 export function defaults(target,...sources){
 if(!isObjectLike(target))return target;
 for(const src of sources){
 if(!isObjectLike(src))continue;
 for(const k in src){
-if(isSafeKey(k)&&target[k]===undefined)target[k]=src[k];
+if(isSafeKey(k)&&(target)[k]===undefined)(target)[k]=src[k];
 }
 }
 return target;
@@ -33,10 +34,10 @@ for(const src of sources){
 if(!isObjectLike(src))continue;
 for(const k of Object.keys(src)){
 if(!isSafeKey(k))continue;
-if(target[k]===undefined){
-target[k]=isPlainObject(src[k])?defaultsDeep({},src[k]):src[k];
-}else if(isPlainObject(target[k])&&isPlainObject(src[k])){
-defaultsDeep(target[k],src[k]);
+if((target)[k]===undefined){
+(target)[k]=isPlainObject(src[k])?defaultsDeep({},src[k]):src[k];
+}else if(isPlainObject((target)[k])&&isPlainObject(src[k])){
+defaultsDeep((target)[k],src[k]);
 }
 }
 }
@@ -50,7 +51,7 @@ return Object.entries(obj);
 export const entries=toPairs;
 export function toPairsIn(obj){
 if(obj==null)return[];
-if(obj instanceof Map||obj instanceof Set)return Array.from(obj.entries());
+if(obj instanceof Map||obj instanceof Set)return Array.from((obj).entries());
 const out=[];
 for(const k in obj)out.push([k,obj[k]]);
 return out;
@@ -71,22 +72,24 @@ return undefined;
 }
 export function forIn(obj,iter){
 const fn=toIteratee(iter);
-for(const k in obj)if(fn(obj[k],k,obj)===false)break;
+for(const k in obj)if(fn((obj)[k],k,obj)===false)break;
 return obj;
 }
 export function forOwn(obj,iter){
 if(obj==null)return obj;
 const fn=toIteratee(iter);
-for(const k of Object.keys(obj))if(fn(obj[k],k,obj)===false)break;
+for(const k of Object.keys(obj))if(fn((obj)[k],k,obj)===false)break;
 return obj;
 }
-export const functions=(obj)=>(obj==null?[]:Object.keys(obj).filter((k)=>typeof obj[k]==='function'));
+export const functions=(obj)=>
+obj==null?[]:Object.keys(obj).filter((k)=>typeof(obj)[k]==='function');
 export function functionsIn(obj){
 const out=[];
-for(const k in obj)if(typeof obj[k]==='function')out.push(k);
+for(const k in obj)if(typeof(obj)[k]==='function')out.push(k);
 return out;
 }
-export const get=(obj,path,defaultValue)=>baseGet(obj,path,defaultValue);
+export const get=(obj,path,defaultValue)=>
+baseGet(obj,path,defaultValue);
 export function has(obj,path){
 if(obj==null)return false;
 const ks=toPath(path);
@@ -118,7 +121,7 @@ if(isSafeKey(sk))out[sk]=k;
 }
 return out;
 }
-export function invertBy(obj,iter=(x)=>x){
+export function invertBy(obj,iter=(x)=>String(x)){
 const fn=toIteratee(iter);
 const out={};
 if(obj==null)return out;
@@ -134,7 +137,10 @@ const out=[];
 for(const k in Object(obj))out.push(k);
 return out;
 }
-export function mapKeys(obj,iter=(_,k)=>k){
+export function mapKeys(
+obj,
+iter=((_,k)=>k)
+){
 const fn=toIteratee(iter);
 const out={};
 if(obj==null)return out;
@@ -144,51 +150,57 @@ if(isSafeKey(nk))out[nk]=v;
 }
 return out;
 }
-export function mapValues(obj,iter=(v)=>v){
+export function mapValues(
+obj,
+iter=((v)=>v)
+){
 const fn=toIteratee(iter);
 const out={};
 if(obj==null)return out;
 for(const[k,v]of Object.entries(obj)){
-if(isSafeKey(k))out[k]=fn(v,k,obj);
+if(isSafeKey(k))(out)[k]=fn(v,k,obj);
 }
 return out;
 }
 export function mergeWith(target,...args){
-const customizer=typeof args[args.length-1]==='function'?args.pop():undefined;
+const customizer=typeof args[args.length-1]==='function'?(args.pop()):undefined;
 if(!isObjectLike(target))return target;
 for(const src of args){
 if(!isObjectLike(src))continue;
 for(const k of Object.keys(src)){
 if(!isSafeKey(k))continue;
 const sv=src[k];
-const tv=target[k];
+const tv=(target)[k];
 if(customizer){
 const res=customizer(tv,sv,k,target,src);
 if(res!==undefined){
-target[k]=res;
+(target)[k]=res;
 continue;
 }
 }
 if(Array.isArray(sv)){
-target[k]=mergeWith(Array.isArray(tv)?tv:[],sv,customizer);
+(target)[k]=mergeWith(Array.isArray(tv)?tv:[],sv,customizer);
 }else if(isPlainObject(sv)){
-target[k]=mergeWith(isPlainObject(tv)?tv:{},sv,customizer);
+(target)[k]=mergeWith(isPlainObject(tv)?tv:{},sv,customizer);
 }else if(sv!==undefined){
-target[k]=sv;
+(target)[k]=sv;
 }
 }
 }
 return target;
 }
 export const merge=(target,...sources)=>mergeWith(target,...sources);
-export function pick(obj,...paths){
+export function pick(
+obj,
+...paths
+){
 const out={};
 if(obj==null)return out;
 const flat=paths.length===1&&Array.isArray(paths[0])?paths[0]:paths.flat();
 for(let i=0;i<flat.length;i++){
 const p=flat[i];
 if(typeof p==='string'&&!p.includes('.')&&!p.includes('[')){
-if(isSafeKey(p)&&p in Object(obj))out[p]=obj[p];
+if(isSafeKey(p)&&p in Object(obj))(out)[p]=(obj)[p];
 continue;
 }
 const ks=toPath(p);
@@ -196,14 +208,20 @@ if(ks.length&&hasIn(obj,ks))baseSet(out,ks,baseGet(obj,ks));
 }
 return out;
 }
-export function pickBy(obj,pred=Boolean){
+export function pickBy(
+obj,
+pred=Boolean
+){
 const fn=toIteratee(pred);
 const out={};
 if(obj==null)return out;
-for(const[k,v]of Object.entries(obj))if(isSafeKey(k)&&fn(v,k))out[k]=v;
+for(const[k,v]of Object.entries(obj))if(isSafeKey(k)&&fn(v,k))(out)[k]=v;
 return out;
 }
-export function omit(obj,...paths){
+export function omit(
+obj,
+...paths
+){
 if(obj==null)return{};
 const flat=paths.flat();
 const simpleSet=new Set();
@@ -215,12 +233,15 @@ else if(ks.length>1)deepPaths.push(ks);
 }
 const out={};
 for(const[k,v]of Object.entries(obj)){
-if(isSafeKey(k)&&!simpleSet.has(k))out[k]=v;
+if(isSafeKey(k)&&!simpleSet.has(k))(out)[k]=v;
 }
 for(const ks of deepPaths)unset(out,ks);
 return out;
 }
-export function omitBy(obj,pred=Boolean){
+export function omitBy(
+obj,
+pred=Boolean
+){
 const fn=toIteratee(pred);
 return pickBy(obj,(v,k)=>!fn(v,k));
 }
@@ -235,10 +256,19 @@ return resolved.call(parent);
 return resolved;
 }
 export const set=(obj,path,value)=>baseSet(obj,path,value);
-export const setWith=(obj,path,value,customizer)=>baseSet(obj,path,value,customizer);
-export function transform(obj,iter,acc){
+export const setWith=(
+obj,
+path,
+value,
+customizer
+)=>baseSet(obj,path,value,customizer);
+export function transform(
+obj,
+iter,
+acc
+){
 const isArr=Array.isArray(obj);
-const resultObj=acc!==undefined?acc:isArr?[]:{};
+const resultObj=(acc!==undefined?acc:isArr?[]:{});
 if(obj==null)return resultObj;
 const fn=toIteratee(iter);
 for(const[k,v]of Object.entries(obj)){
@@ -263,7 +293,12 @@ return delete cur[lastKey];
 export function update(obj,path,updater){
 return baseSet(obj,path,typeof updater==='function'?updater(baseGet(obj,path)):updater);
 }
-export function updateWith(obj,path,updater,customizer){
+export function updateWith(
+obj,
+path,
+updater,
+customizer
+){
 return baseSet(obj,path,typeof updater==='function'?updater(baseGet(obj,path)):updater,customizer);
 }
 export const values=(obj)=>(obj==null?[]:Object.values(Object(obj)));
@@ -280,7 +315,10 @@ if(!isSafeKey(k))continue;
 if(!setA.has(k)){
 added[k]=b[k];
 }else if(!baseIsEqual(a[k],b[k])){
-changed[k]=isPlainObject(a[k])&&isPlainObject(b[k])?diff(a[k],b[k]):{from:a[k],to:b[k]};
+changed[k]=
+isPlainObject(a[k])&&isPlainObject(b[k])
+?diff(a[k],b[k])
+:{from:a[k],to:b[k]};
 }
 }
 for(const k of keysA){
@@ -293,7 +331,7 @@ if(Array.isArray(value)){
 const cleaned=value
 .map((item)=>prune(item,{removeEmptyStrings,removeEmptyContainers}))
 .filter((item)=>item!==undefined);
-return removeEmptyContainers&&cleaned.length===0?undefined:cleaned;
+return(removeEmptyContainers&&cleaned.length===0?undefined:cleaned);
 }
 if(isPlainObject(value)){
 const out={};
@@ -302,10 +340,10 @@ if(!isSafeKey(k))continue;
 const cleaned=prune(v,{removeEmptyStrings,removeEmptyContainers});
 if(cleaned!==undefined)out[k]=cleaned;
 }
-return removeEmptyContainers&&Object.keys(out).length===0?undefined:out;
+return(removeEmptyContainers&&Object.keys(out).length===0?undefined:out);
 }
 if(value===null||value===undefined)return undefined;
-if(removeEmptyStrings&&value==='')return undefined;
+if(removeEmptyStrings&&(value)==='')return undefined;
 return value;
 }
 export function flattenObject(obj,prefix='',sep='.'){

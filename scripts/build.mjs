@@ -2,26 +2,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
+import { stripTypeScriptTypes } from 'node:module';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SRC = path.join(ROOT, 'src');
 const DIST = path.join(ROOT, 'dist');
 const DOCS = path.join(ROOT, 'docs');
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 const MODULES = [
-  'internal/helpers.js',
-  'lang.js',
-  'array.js',
-  'collection.js',
-  'object.js',
-  'string.js',
-  'function.js',
-  'async.js',
-  'math.js',
-  'number.js',
-  'date.js',
-  'util.js',
-  'seq.js',
+  'internal/helpers.ts',
+  'lang.ts',
+  'array.ts',
+  'collection.ts',
+  'object.ts',
+  'string.ts',
+  'function.ts',
+  'async.ts',
+  'math.ts',
+  'number.ts',
+  'date.ts',
+  'util.ts',
+  'seq.ts',
 ];
 
 /**
@@ -162,6 +164,11 @@ function compactJS(code) {
     .join('\n');
 }
 
+function transpileTS(source) {
+  const stripped = stripTypeScriptTypes(source, { mode: 'strip' });
+  return stripped.replace(/(from\s*['"][^'"]+)\.ts(['"])/g, '$1.js$2');
+}
+
 function stripModuleDirectives(code) {
   return code
     .replace(/^import(?:\s+[\s\S]*?\s+|\s*\{[\s\S]*?\}\s*)from\s*['"][^'"]+['"];\s*$/gm, '')
@@ -198,13 +205,15 @@ const bundleParts = [];
 for (const rel of MODULES) {
   const srcPath = path.join(SRC, rel);
   const raw = fs.readFileSync(srcPath, 'utf8');
-  const minified = compactJS(raw);
-  fs.writeFileSync(path.join(DIST, rel), minified + '\n');
+  const js = transpileTS(raw);
+  const minified = compactJS(js);
+  const outRel = rel.replace(/\.ts$/, '.js');
+  fs.writeFileSync(path.join(DIST, outRel), minified + '\n');
 
-  if (rel !== 'internal/helpers.js') {
-    for (const name of extractExports(raw)) allExports.add(name);
+  if (rel !== 'internal/helpers.ts') {
+    for (const name of extractExports(js)) allExports.add(name);
     stats.push({
-      module: rel.replace('.js', ''),
+      module: rel.replace('.ts', ''),
       rawBytes: Buffer.byteLength(raw),
       minBytes: Buffer.byteLength(minified),
       gzipBytes: zlib.gzipSync(minified, { level: 9 }).length,
@@ -213,20 +222,19 @@ for (const rel of MODULES) {
   bundleParts.push(stripModuleDirectives(minified));
 }
 
-const indexRaw = fs.readFileSync(path.join(SRC, 'index.js'), 'utf8');
-const indexMin = compactJS(indexRaw);
+const indexRaw = fs.readFileSync(path.join(SRC, 'index.ts'), 'utf8');
+const indexMin = compactJS(transpileTS(indexRaw));
 fs.writeFileSync(path.join(DIST, 'index.js'), indexMin + '\n');
 
 const exportList = Array.from(allExports);
 const coreBody = compactJS(
-  `${bundleParts.join('\n')}\nconst VERSION = '1.0.0';\nconst ft = { ${exportList.join(', ')} };`
+  `${bundleParts.join('\n')}\nconst VERSION = '${PKG.version}';\nconst ft = { ${exportList.join(', ')} };`
 );
 
 const esmBundle = `${coreBody}\nexport { ${exportList.join(', ')} };\nexport default ft;\n`;
 const cjsBundle = `'use strict';\n${coreBody}\nmodule.exports = ft;\nmodule.exports.default = ft;\n`;
 const browserBundle = `(function(g){'use strict';\n${coreBody}\ng.FastToolkit = ft;\ng._ft = ft;\n})(typeof globalThis!=='undefined'?globalThis:window);\n`;
 
-// Validate JS syntax via vm.Script for CJS & Browser bundles
 new vm.Script(cjsBundle, { filename: 'fast-toolkit.cjs' });
 new vm.Script(browserBundle, { filename: 'fast-toolkit.browser.js' });
 

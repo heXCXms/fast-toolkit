@@ -1,0 +1,7 @@
+dist/** linguist-generated=true
+docs/cdn/** linguist-generated=true
+docs/fast-toolkit.browser.js linguist-generated=true
+docs/*.html linguist-detectable=false
+examples/*.html linguist-detectable=false
+scripts/*.mjs linguist-detectable=false
+test/*.mjs linguist-detectable=false

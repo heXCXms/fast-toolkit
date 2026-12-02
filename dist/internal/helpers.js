@@ -2,8 +2,10 @@ export const UNSAFE_KEYS=new Set(['__proto__','constructor','prototype']);
 export const isSafeKey=(key)=>!UNSAFE_KEYS.has(String(key));
 export const getTag=(v)=>Object.prototype.toString.call(v);
 export const isObjectLike=(v)=>v!==null&&typeof v==='object';
-export const isLength=(v)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER;
-export const isArrayLike=(v)=>v!=null&&typeof v!=='function'&&isLength(v.length);
+export const isLength=(v)=>
+typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER;
+export const isArrayLike=(v)=>
+v!=null&&typeof v!=='function'&&isLength((v).length);
 export const isPlainObject=(v)=>{
 if(!isObjectLike(v)||getTag(v)!=='[object Object]')return false;
 const proto=Object.getPrototypeOf(v);
@@ -20,6 +22,7 @@ const res=[];
 if(str.charCodeAt(0)===46)res.push('');
 str.replace(PATH_RE,(match,num,quote,sub)=>{
 res.push(quote?sub.replace(/\\(\\)?/g,'$1'):num!==undefined?num:match);
+return match;
 });
 return res;
 }
@@ -27,7 +30,7 @@ export function baseGet(obj,path,defaultValue){
 if(obj==null)return defaultValue;
 if(typeof path==='string'&&!path.includes('.')&&!path.includes('[')){
 if(!isSafeKey(path))return defaultValue;
-const v=obj[path];
+const v=(obj)[path];
 return v===undefined?defaultValue:v;
 }
 const keys=Array.isArray(path)?path:toPath(path);
@@ -40,7 +43,12 @@ cur=cur[key];
 }
 return cur===undefined?defaultValue:cur;
 }
-export function baseSet(obj,path,value,customizer){
+export function baseSet(
+obj,
+path,
+value,
+customizer
+){
 if(!isObjectLike(obj)&&typeof obj!=='function')return obj;
 const keys=toPath(path);
 let cur=obj;
@@ -66,7 +74,12 @@ cur=cur[key];
 }
 return obj;
 }
-export function baseIsEqual(a,b,customizer,seen){
+export function baseIsEqual(
+a,
+b,
+customizer,
+seen
+){
 if(customizer){
 const res=customizer(a,b);
 if(res!==undefined)return Boolean(res);
@@ -76,26 +89,28 @@ if(!isObjectLike(a)||!isObjectLike(b))return false;
 const tagA=getTag(a);
 const tagB=getTag(b);
 if(tagA!==tagB)return false;
-if(tagA==='[object Date]')return Object.is(a.getTime(),b.getTime());
-if(tagA==='[object RegExp]')return a.source===b.source&&a.flags===b.flags;
+if(tagA==='[object Date]')return Object.is((a).getTime(),(b).getTime());
+if(tagA==='[object RegExp]'){
+return(a).source===(b).source&&(a).flags===(b).flags;
+}
 seen=seen||new WeakMap();
 if(seen.get(a)===b)return true;
 seen.set(a,b);
-if(Array.isArray(a)){
+if(Array.isArray(a)&&Array.isArray(b)){
 if(a.length!==b.length)return false;
 for(let i=0;i<a.length;i++){
 if(!baseIsEqual(a[i],b[i],customizer,seen))return false;
 }
 return true;
 }
-if(a instanceof Map){
+if(a instanceof Map&&b instanceof Map){
 if(a.size!==b.size)return false;
 for(const[k,v]of a){
 if(!b.has(k)||!baseIsEqual(v,b.get(k),customizer,seen))return false;
 }
 return true;
 }
-if(a instanceof Set){
+if(a instanceof Set&&b instanceof Set){
 if(a.size!==b.size)return false;
 for(const v of a){
 if(b.has(v))continue;
@@ -110,7 +125,7 @@ if(!found)return false;
 }
 return true;
 }
-if(ArrayBuffer.isView(a)){
+if(ArrayBuffer.isView(a)&&ArrayBuffer.isView(b)){
 if(a.byteLength!==b.byteLength)return false;
 const va=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);
 const vb=new Uint8Array(b.buffer,b.byteOffset,b.byteLength);
@@ -127,7 +142,11 @@ if(!baseIsEqual(a[k],b[k],customizer,seen))return false;
 }
 return true;
 }
-export function baseIsMatch(obj,src,customizer){
+export function baseIsMatch(
+obj,
+src,
+customizer
+){
 if(obj===src)return true;
 if(src==null||!isObjectLike(src))return baseIsEqual(obj,src,customizer);
 if(obj==null)return false;
@@ -136,7 +155,7 @@ for(let i=0;i<keys.length;i++){
 const k=keys[i];
 if(!isSafeKey(k))continue;
 const sv=src[k];
-const ov=obj[k];
+const ov=(obj)[k];
 if(customizer){
 const custom=customizer(ov,sv,k,obj,src);
 if(custom!==undefined){
@@ -179,12 +198,19 @@ if(custom!==undefined)return custom;
 }
 if(!isObjectLike(value))return value;
 const tag=getTag(value);
-if(tag==='[object Date]')return new Date(value.getTime());
-if(tag==='[object RegExp]')return new RegExp(value.source,value.flags);
-if(tag==='[object ArrayBuffer]')return value.slice(0);
+if(tag==='[object Date]')return new Date((value).getTime());
+if(tag==='[object RegExp]'){
+const re=value;
+return new RegExp(re.source,re.flags);
+}
+if(tag==='[object ArrayBuffer]')return(value).slice(0);
 if(ArrayBuffer.isView(value)){
-if(tag==='[object DataView]')return new DataView(value.buffer.slice(value.byteOffset,value.byteOffset+value.byteLength));
-return new value.constructor(value);
+if(tag==='[object DataView]'){
+const dv=value;
+return new DataView(dv.buffer.slice(dv.byteOffset,dv.byteOffset+dv.byteLength));
+}
+const Ctor=(value).constructor;
+return new Ctor(value);
 }
 seen=seen||new WeakMap();
 if(seen.has(value))return seen.get(value);

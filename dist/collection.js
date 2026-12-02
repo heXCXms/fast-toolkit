@@ -26,7 +26,10 @@ if(fn(items[i][1],items[i][0],collection)===false)break;
 return collection;
 }
 export const eachRight=forEachRight;
-export function map(collection,iter=(x)=>x){
+export function map(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 if(Array.isArray(collection))return collection.map((v,i)=>fn(v,i,collection));
 return entriesOf(collection).map(([k,v])=>fn(v,k,collection));
@@ -40,7 +43,11 @@ export function reject(collection,pred){
 const fn=toIteratee(pred);
 return filter(collection,(v,k,c)=>!fn(v,k,c));
 }
-export function find(collection,pred,fromIndex=0){
+export function find(
+collection,
+pred,
+fromIndex=0
+){
 const fn=toIteratee(pred);
 const items=entriesOf(collection);
 const start=fromIndex<0?Math.max(items.length+fromIndex,0):fromIndex;
@@ -50,10 +57,19 @@ if(fn(v,k,collection))return v;
 }
 return undefined;
 }
-export function findLast(collection,pred,fromIndex){
+export function findLast(
+collection,
+pred,
+fromIndex
+){
 const fn=toIteratee(pred);
 const items=entriesOf(collection);
-const start=fromIndex===undefined?items.length-1:fromIndex<0?Math.max(items.length+fromIndex,0):Math.min(fromIndex,items.length-1);
+const start=
+fromIndex===undefined
+?items.length-1
+:fromIndex<0
+?Math.max(items.length+fromIndex,0)
+:Math.min(fromIndex,items.length-1);
 for(let i=start;i>=0;i--){
 const[k,v]=items[i];
 if(fn(v,k,collection))return v;
@@ -70,7 +86,11 @@ const fn=toIteratee(pred);
 for(const[k,v]of entriesOf(collection))if(fn(v,k,collection))return true;
 return false;
 }
-export function reduce(collection,iter,accumulator){
+export function reduce(
+collection,
+iter,
+accumulator
+){
 const items=entriesOf(collection);
 const fn=toIteratee(iter);
 let i=0;
@@ -83,7 +103,11 @@ i=1;
 for(;i<items.length;i++)acc=fn(acc,items[i][1],items[i][0],collection);
 return acc;
 }
-export function reduceRight(collection,iter,accumulator){
+export function reduceRight(
+collection,
+iter,
+accumulator
+){
 const items=entriesOf(collection);
 const fn=toIteratee(iter);
 let i=items.length-1;
@@ -96,7 +120,10 @@ i--;
 for(;i>=0;i--)acc=fn(acc,items[i][1],items[i][0],collection);
 return acc;
 }
-export function countBy(collection,iter=(x)=>x){
+export function countBy(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 const out={};
 for(const[k,v]of entriesOf(collection)){
@@ -107,7 +134,10 @@ out[key]=(out[key]||0)+1;
 }
 return out;
 }
-export function groupBy(collection,iter=(x)=>x){
+export function groupBy(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 const out={};
 if(Array.isArray(collection)){
@@ -128,7 +158,10 @@ if(key!=='__proto__'&&key!=='constructor'&&key!=='prototype'){
 }
 return out;
 }
-export function keyBy(collection,iter=(x)=>x){
+export function keyBy(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 const out={};
 if(Array.isArray(collection)){
@@ -146,7 +179,10 @@ if(key!=='__proto__'&&key!=='constructor'&&key!=='prototype')out[key]=v;
 return out;
 }
 export const indexBy=keyBy;
-export function groupMap(collection,iter=(x)=>x){
+export function groupMap(
+collection,
+iter=(x)=>x
+){
 const fn=toIteratee(iter);
 const out=new Map();
 for(const[k,v]of entriesOf(collection)){
@@ -160,9 +196,19 @@ bucket.push(v);
 }
 return out;
 }
-export const flatMap=(collection,iter=(x)=>x)=>map(collection,iter).flat(1);
-export const flatMapDeep=(collection,iter=(x)=>x)=>map(collection,iter).flat(Infinity);
-export const flatMapDepth=(collection,iter=(x)=>x,depth=1)=>map(collection,iter).flat(depth);
+export const flatMap=(
+collection,
+iter=(x)=>x
+)=>map(collection,iter).flat(1);
+export const flatMapDeep=(
+collection,
+iter=(x)=>x
+)=>map(collection,iter).flat(Infinity);
+export const flatMapDepth=(
+collection,
+iter=(x)=>x,
+depth=1
+)=>map(collection,iter).flat(depth);
 export function includes(collection,value,fromIndex=0){
 if(collection==null)return false;
 if(typeof collection==='string')return collection.includes(String(value),fromIndex);
@@ -176,9 +222,13 @@ const fn=typeof path==='function'?path:v?.[path];
 return typeof fn==='function'?fn.apply(v,args):undefined;
 });
 }
-export function orderBy(collection,iteratees=[(x)=>x],orders=[]){
+export function orderBy(
+collection,
+iteratees=[(x)=>x],
+orders=[]
+){
 const list=entriesOf(collection).map(([,v])=>v);
-const fns=(Array.isArray(iteratees)?iteratees:[iteratees]).map(toIteratee);
+const fns=(Array.isArray(iteratees)?iteratees:[iteratees]).map((it)=>toIteratee(it));
 const dirs=Array.isArray(orders)?orders:[orders];
 return list.sort((a,b)=>{
 for(let i=0;i<fns.length;i++){
@@ -193,7 +243,10 @@ return dirs[i]==='desc'||dirs[i]===false?-cmp:cmp;
 return 0;
 });
 }
-export function sortBy(collection,...iteratees){
+export function sortBy(
+collection,
+...iteratees
+){
 const list=iteratees.flat();
 return orderBy(collection,list.length?list:[(x)=>x],[]);
 }
@@ -230,7 +283,9 @@ return shuffle(collection).slice(0,Math.max(0,Math.trunc(n)));
 }
 export function size(collection){
 if(collection==null)return 0;
-if(typeof collection==='string'||Array.isArray(collection)||isArrayLike(collection))return collection.length;
+if(typeof collection==='string'||Array.isArray(collection)||isArrayLike(collection)){
+return(collection).length;
+}
 if(collection instanceof Map||collection instanceof Set)return collection.size;
 return Object.keys(collection).length;
 }

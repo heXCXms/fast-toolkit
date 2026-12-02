@@ -13,7 +13,8 @@ const out=[];
 for(let i=0;i<arr.length;i++)if(arr[i])out.push(arr[i]);
 return out;
 }
-export const concat=(arr,...values)=>(Array.isArray(arr)?arr:arr==null?[]:[arr]).concat(...values);
+export const concat=(arr,...values)=>
+(Array.isArray(arr)?arr:arr==null?[]:[arr]).concat(...(values));
 export function difference(arr,...values){
 if(!Array.isArray(arr)||!arr.length)return[];
 const exclude=new Set();
@@ -56,7 +57,8 @@ let i=arr.length-1;
 while(i>=0&&fn(arr[i],i,arr))i--;
 return arr.slice(0,i+1);
 }
-export const fill=(arr,value,start=0,end)=>(Array.isArray(arr)?arr.fill(value,start,end):[]);
+export const fill=(arr,value,start=0,end)=>
+Array.isArray(arr)?arr.fill(value,start,end):[];
 export function findIndex(arr,pred,fromIndex=0){
 if(!Array.isArray(arr))return-1;
 const fn=toIteratee(pred);
@@ -67,15 +69,21 @@ return-1;
 export function findLastIndex(arr,pred,fromIndex){
 if(!Array.isArray(arr))return-1;
 const fn=toIteratee(pred);
-const start=fromIndex===undefined?arr.length-1:fromIndex<0?Math.max(arr.length+fromIndex,0):Math.min(fromIndex,arr.length-1);
+const start=
+fromIndex===undefined
+?arr.length-1
+:fromIndex<0
+?Math.max(arr.length+fromIndex,0)
+:Math.min(fromIndex,arr.length-1);
 for(let i=start;i>=0;i--)if(fn(arr[i],i,arr))return i;
 return-1;
 }
 export const head=(arr)=>(Array.isArray(arr)&&arr.length?arr[0]:undefined);
 export const first=head;
-export const flatten=(arr)=>(Array.isArray(arr)?arr.flat(1):[]);
+export const flatten=(arr)=>(Array.isArray(arr)?(arr.flat(1)):[]);
 export const flattenDeep=(arr)=>(Array.isArray(arr)?arr.flat(Infinity):[]);
-export const flattenDepth=(arr,depth=1)=>(Array.isArray(arr)?arr.flat(depth):[]);
+export const flattenDepth=(arr,depth=1)=>
+Array.isArray(arr)?arr.flat(depth):[];
 export function fromPairs(pairs){
 const out={};
 if(!Array.isArray(pairs))return out;
@@ -87,7 +95,8 @@ if(key!=='__proto__'&&key!=='constructor'&&key!=='prototype')out[key]=pair[1];
 }
 return out;
 }
-export const indexOf=(arr,value,fromIndex=0)=>(Array.isArray(arr)?arr.indexOf(value,fromIndex):-1);
+export const indexOf=(arr,value,fromIndex=0)=>
+Array.isArray(arr)?arr.indexOf(value,fromIndex):-1;
 export const initial=(arr)=>(Array.isArray(arr)&&arr.length>1?arr.slice(0,-1):[]);
 export function intersection(...arrays){
 if(!arrays.length||!Array.isArray(arrays[0]))return[];
@@ -100,13 +109,19 @@ const fn=toIteratee(iter);
 const set=new Set(values.map(fn));
 return uniqBy(arr,fn).filter((item)=>set.has(fn(item)));
 }
-export function intersectionWith(arr,values,comparator=baseIsEqual){
+export function intersectionWith(
+arr,
+values,
+comparator=baseIsEqual
+){
 if(!Array.isArray(arr)||!Array.isArray(values))return[];
 return uniqWith(arr,comparator).filter((a)=>values.some((b)=>comparator(a,b)));
 }
 export const join=(arr,sep=',')=>(Array.isArray(arr)?arr.join(sep):'');
-export const last=(arr)=>(Array.isArray(arr)&&arr.length?arr[arr.length-1]:undefined);
-export const lastIndexOf=(arr,value,fromIndex)=>(Array.isArray(arr)?(fromIndex===undefined?arr.lastIndexOf(value):arr.lastIndexOf(value,fromIndex)):-1);
+export const last=(arr)=>
+Array.isArray(arr)&&arr.length?arr[arr.length-1]:undefined;
+export const lastIndexOf=(arr,value,fromIndex)=>
+Array.isArray(arr)?(fromIndex===undefined?arr.lastIndexOf(value):arr.lastIndexOf(value,fromIndex)):-1;
 export const nth=(arr,n=0)=>(Array.isArray(arr)?arr.at(Math.trunc(n)):undefined);
 export function pull(arr,...values){
 if(!Array.isArray(arr))return arr;
@@ -116,7 +131,8 @@ for(let i=0;i<arr.length;i++)if(!set.has(arr[i]))arr[write++]=arr[i];
 arr.length=write;
 return arr;
 }
-export const pullAll=(arr,values=[])=>pull(arr,...(Array.isArray(values)?values:[]));
+export const pullAll=(arr,values=[])=>
+pull(arr,...(Array.isArray(values)?values:[]));
 export function pullAt(arr,...indexes){
 if(!Array.isArray(arr))return[];
 const flat=indexes.flat().map(Number);
@@ -140,7 +156,8 @@ arr.length=write;
 return removed;
 }
 export const reverse=(arr)=>(Array.isArray(arr)?arr.reverse():arr);
-export const slice=(arr,start=0,end)=>(Array.isArray(arr)?arr.slice(start,end):[]);
+export const slice=(arr,start=0,end)=>
+Array.isArray(arr)?arr.slice(start,end):[];
 export function sortedIndex(arr,value){
 if(!Array.isArray(arr))return 0;
 let low=0;
@@ -159,7 +176,8 @@ for(let i=1;i<arr.length;i++)if(!Object.is(arr[i],arr[i-1]))out.push(arr[i]);
 return out;
 }
 export const tail=(arr)=>(Array.isArray(arr)&&arr.length>1?arr.slice(1):[]);
-export const take=(arr,n=1)=>(Array.isArray(arr)?arr.slice(0,Math.max(Math.trunc(n),0)):[]);
+export const take=(arr,n=1)=>
+Array.isArray(arr)?arr.slice(0,Math.max(Math.trunc(n),0)):[];
 export function takeRight(arr,n=1){
 if(!Array.isArray(arr))return[];
 const count=Math.max(Math.trunc(n),0);
@@ -204,8 +222,9 @@ return out;
 }
 export const union=(...arrays)=>uniq(arrays.flat());
 export function unionBy(...args){
-const iter=typeof args[args.length-1]==='function'||typeof args[args.length-1]==='string'?args.pop():(x)=>x;
-return uniqBy(args.flat(),iter);
+const lastArg=args[args.length-1];
+const iter=typeof lastArg==='function'||typeof lastArg==='string'?(args.pop()):(x)=>x;
+return uniqBy((args).flat(),iter);
 }
 export function without(arr,...values){
 if(!Array.isArray(arr))return[];

@@ -50,8 +50,10 @@ return padStart(padEnd(s,s.length+(total-left),chars),length,chars);
 export const padStart=(str='',length=0,chars=' ')=>String(str??'').padStart(length,chars);
 export const padEnd=(str='',length=0,chars=' ')=>String(str??'').padEnd(length,chars);
 export const repeat=(str='',n=1)=>(n>0?String(str??'').repeat(Math.trunc(n)):'');
-export const replace=(str='',pattern,replacement)=>String(str??'').replace(pattern,replacement);
-export const split=(str='',sep,limit)=>String(str??'').split(sep,limit);
+export const replace=(str,pattern,replacement)=>
+String(str??'').replace(pattern,replacement);
+export const split=(str,sep,limit)=>
+String(str??'').split(sep,limit);
 export const toLower=(str='')=>String(str??'').toLowerCase();
 export const toUpper=(str='')=>String(str??'').toUpperCase();
 export function trim(str='',chars){
@@ -70,7 +72,10 @@ const s=String(str??'');
 if(chars===undefined)return s.trimEnd();
 return s.replace(new RegExp(`[${escapeRegExp(chars)}]+$`,'g'),'');
 }
-export function truncate(str='',{length=30,omission='...',separator}={}){
+export function truncate(
+str='',
+{length=30,omission='...',separator}={}
+){
 const s=String(str??'');
 if(s.length<=length)return s;
 const end=Math.max(0,length-omission.length);

@@ -1,6 +1,7 @@
 import{baseCloneDeep,baseIsEqual,baseIsMatch,getTag,isArrayLike,isLength,isObjectLike,isPlainObject}from'./internal/helpers.js';
 export{isArrayLike,isLength,isPlainObject};
-export const castArray=(...args)=>(args.length===0?[]:Array.isArray(args[0])?args[0]:[args[0]]);
+export const castArray=(...args)=>
+args.length===0?[]:Array.isArray(args[0])?args[0]:[args[0]];
 export function clone(value){
 if(!isObjectLike(value))return value;
 if(Array.isArray(value))return value.slice();
@@ -13,7 +14,7 @@ return{...value};
 export const cloneWith=(value,customizer)=>{
 if(!customizer)return clone(value);
 const res=customizer(value);
-return res!==undefined?res:clone(value);
+return res!==undefined?(res):clone(value);
 };
 export const cloneDeep=(value)=>baseCloneDeep(value);
 export const cloneDeepWith=(value,customizer)=>baseCloneDeep(value,customizer);
@@ -33,26 +34,32 @@ export const isArrayBuffer=(v)=>v instanceof ArrayBuffer;
 export const isArrayLikeObject=(v)=>isObjectLike(v)&&isArrayLike(v);
 export const isBoolean=(v)=>typeof v==='boolean'||getTag(v)==='[object Boolean]';
 export const isDate=(v)=>v instanceof Date||getTag(v)==='[object Date]';
-export const isElement=(v)=>isObjectLike(v)&&v.nodeType===1&&!isPlainObject(v);
+export const isElement=(v)=>isObjectLike(v)&&(v).nodeType===1&&!isPlainObject(v);
 export function isEmpty(v){
 if(v==null)return true;
-if(Array.isArray(v)||typeof v==='string'||isArguments(v))return v.length===0;
+if(Array.isArray(v)||typeof v==='string'||isArguments(v))return(v).length===0;
 if(v instanceof Map||v instanceof Set)return v.size===0;
-if(isArrayLike(v)&&typeof v.splice==='function')return v.length===0;
+if(isArrayLike(v)&&typeof(v).splice==='function')return(v).length===0;
 if(isObjectLike(v))return Object.keys(v).length===0;
 return true;
 }
 export const isEqual=(a,b)=>baseIsEqual(a,b);
-export const isEqualWith=(a,b,customizer)=>baseIsEqual(a,b,customizer);
+export const isEqualWith=(a,b,customizer)=>
+baseIsEqual(a,b,customizer);
 export const isError=(v)=>v instanceof Error||getTag(v)==='[object Error]';
 export const isFinite=(v)=>Number.isFinite(v);
 export const isFunction=(v)=>typeof v==='function';
 export const isInteger=(v)=>Number.isInteger(v);
 export const isMap=(v)=>v instanceof Map||getTag(v)==='[object Map]';
 export const isMatch=(obj,src)=>baseIsMatch(obj,src);
-export const isMatchWith=(obj,src,customizer)=>baseIsMatch(obj,src,customizer);
+export const isMatchWith=(
+obj,
+src,
+customizer
+)=>baseIsMatch(obj,src,customizer);
 export const isNaN=(v)=>typeof v==='number'&&Number.isNaN(v);
-export const isNative=(v)=>typeof v==='function'&&/\[native code\]/.test(Function.prototype.toString.call(v));
+export const isNative=(v)=>
+typeof v==='function'&&/\[native code\]/.test(Function.prototype.toString.call(v));
 export const isNil=(v)=>v==null;
 export const isNull=(v)=>v===null;
 export const isNumber=(v)=>typeof v==='number'||getTag(v)==='[object Number]';
@@ -71,7 +78,7 @@ export function toArray(v){
 if(v==null)return[];
 if(Array.isArray(v))return v.slice();
 if(typeof v==='string')return Array.from(v);
-if(typeof v[Symbol.iterator]==='function')return Array.from(v);
+if(typeof(v)[Symbol.iterator]==='function')return Array.from(v);
 if(isArrayLike(v))return Array.prototype.slice.call(v);
 if(isObjectLike(v))return Object.values(v);
 return[];
@@ -80,10 +87,10 @@ export function toNumber(v){
 if(typeof v==='number')return v;
 if(typeof v==='symbol')return NaN;
 if(isObjectLike(v)){
-const val=typeof v.valueOf==='function'?v.valueOf():v;
+const val=typeof(v).valueOf==='function'?(v).valueOf():v;
 v=isObjectLike(val)?String(val):val;
 }
-if(typeof v!=='string')return v===0?v:+v;
+if(typeof v!=='string')return v===0?(v):+(v);
 const trimmed=v.trim();
 if(/^0b[01]+$/i.test(trimmed))return parseInt(trimmed.slice(2),2);
 if(/^0o[0-7]+$/i.test(trimmed))return parseInt(trimmed.slice(2),8);
@@ -91,7 +98,7 @@ if(/^[-+]0x[0-9a-f]+$/i.test(trimmed))return NaN;
 return+trimmed;
 }
 export function toFinite(v){
-if(!v)return v===0?v:0;
+if(!v)return v===0?(v):0;
 const num=toNumber(v);
 if(num===Infinity||num===-Infinity)return(num<0?-1:1)*Number.MAX_VALUE;
 return num===num?num:0;
