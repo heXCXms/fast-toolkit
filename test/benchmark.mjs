@@ -28,4 +28,7 @@ bench('pick(obj, keys)', 100000, () => ft.pick({ a: 1, b: 2, c: 3, d: 4 }, ['a',
 bench('camelCase(str)', 100000, () => ft.camelCase('__fast_toolkit_ts_utils__'));
 bench('slugify(str)', 100000, () => ft.slugify('  Hello, World! Fast Toolkit 2026  '));
 bench('prune(nested)', 50000, () => ft.prune({ a: 1, b: '', c: null, d: { e: '', f: [1, null] } }));
+bench('binarySearch(1000)', 200000, () => ft.binarySearch(arr1000, 777));
+bench('fuzzyMatch("ftk", str)', 100000, () => ft.fuzzyMatch('ftk', 'fast-toolkit'));
+bench('interpolate(tpl, data)', 50000, () => ft.interpolate('Hi {{user.name}}', { user: { name: 'Ada' } }));
 console.log('');

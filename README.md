@@ -4,13 +4,13 @@
 
   **High-performance, TypeScript-first, zero-dependency, tree-shakable JavaScript &amp; TypeScript utility library — compact, type-safe, and built for modern runtimes.**
 
-  [![npm version](https://img.shields.io/badge/npm-1.0.1-cb3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
+  [![npm version](https://img.shields.io/badge/npm-1.1.0-cb3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
   [![TypeScript](https://img.shields.io/badge/TypeScript-First--Class_Types-3178c6?logo=typescript&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
   [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-22c55e)](https://github.com/heXCXms/fast-toolkit)
   [![License: MIT](https://img.shields.io/badge/license-MIT-a3e635)](LICENSE)
   [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-msuthar-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/msuthar)
 
-  [**Live Interactive Playground &amp; Docs**](https://fast-toolkit-docs.web.app/) · [**GitHub Repository**](https://github.com/heXCXms/fast-toolkit) · [**npm (`~hexcxms`)**](https://www.npmjs.com/~hexcxms)
+  [**Live Retro Playground &amp; Docs**](https://fast-toolkit-docs.web.app/) · [**GitHub Repository**](https://github.com/heXCXms/fast-toolkit) · [**npm (`~hexcxms`)**](https://www.npmjs.com/~hexcxms)
 
 </div>
 
@@ -18,13 +18,13 @@
 
 ## Why `fast-toolkit`?
 
-**`fast-toolkit`** delivers clean, expressive utility APIs built on modern ES2022+ JavaScript primitives with **first-class TypeScript support**, **zero dependencies**, and **modern async/object/UI helpers** out of the box:
+**`fast-toolkit`** delivers **338** clean, expressive TypeScript &amp; JavaScript utilities with **zero runtime dependencies**, **strict TypeScript types**, and real-world async, state, CSV, and formatting helpers out of the box:
 
-- **TypeScript-First (No `@types/*` Needed):** Full `.d.ts` type definitions included—strict generics for `pick`, `omit`, `uniqBy`, `groupBy`, `partition`, `pipe`, type-narrowing `isDefined()`, assertion `invariant()`, and `assertNever()`.
-- **High Performance:** Fast-path loops with precompiled RegExps and zero wrapper overhead—up to **3M+ ops/sec** on object/string helpers (run `npm run bench` to verify locally).
-- **Ultra-Lightweight Bundle:** Full bundle is **~15.53 KB gzipped** (**~35.3% smaller** than ~24 KB legacy utility bundles), and per-module tree-shakable ESM imports are **0.25–2.51 KB gzipped**.
-- **Zero Dependencies & Safe by Design:** 0 runtime dependencies, no `eval`/`Function` templating, and built-in guards against `__proto__`, `constructor`, and `prototype` pollution.
-- **Unique Modern APIs:** Built-in async concurrency (`retry`, `pMap`, `timeout`, `debounceAsync`, `throttleAsync`, `tryCatch`), deep `diff` & `prune`, immutable UI array helpers (`toggle`, `move`, `paginate`), bounded TTL+LRU `memoize`, `slugify`, `mask`, `formatBytes`, and tree-shakable `pipe()`.
+- **TypeScript-First (No `@types/*` Needed):** Full `.d.ts` type definitions included—strict generics for `pick`, `omit`, `uniqBy`, `groupBy`, `partition`, `pipe`, `produce`, `createEmitter`, `createSignal`, type-narrowing `isDefined()`, assertion `invariant()`, and `assertNever()`.
+- **High Performance:** Fast-path loops with precompiled RegExps and zero wrapper overhead—up to **4M+ ops/sec** on object/string helpers (`npm run bench`).
+- **Lightweight & Tree-Shakable:** Full bundle is **~19.52 KB gzipped** with **338** exports, and per-module ESM imports are **0.25–2.79 KB gzipped**.
+- **Zero Dependencies & Safe by Design:** 0 runtime dependencies, zero `eval`/`Function` usage, and built-in guards against `__proto__`, `constructor`, and `prototype` pollution.
+- **v1.1.0 Modern Powerups:** Added `poll`, `pFilter`, `createQueue`, `circuitBreaker`, `batchAsync`, `rateLimit`, `createEmitter`, `createSignal`, `produce`, `redact`, `sortKeys`, `renameKeys`, `windowed`, `binarySearch`, `pivot`, `interpolate`, `fuzzyMatch`, `stripAnsi`, `toCsv`, `parseCsv`, `relativeTime`, `formatCurrency`, `uuid`, and `coalesce`.
 
 ---
 
@@ -38,96 +38,99 @@ npm install fast-toolkit
 
 #### 1. TypeScript & Tree-Shakable ES Modules (Recommended)
 ```ts
-import { chunk, uniqBy, toggle, retry, prune, diff, pipe, isDefined } from 'fast-toolkit';
-// Or import individual modules for minimal bundle size:
-import { debounceAsync, pMap } from 'fast-toolkit/async';
-import { slugify, mask } from 'fast-toolkit/string';
+import {
+  poll,
+  createQueue,
+  circuitBreaker,
+  produce,
+  redact,
+  toCsv,
+  createSignal,
+  pipe,
+  isDefined,
+} from 'fast-toolkit';
+import { retry, pFilter } from 'fast-toolkit/async';
 
-interface User {
-  id: number;
-  role: 'admin' | 'user';
-  email?: string;
-}
-
-const cleanPayload = prune({ name: 'fast-toolkit', empty: '', nil: null });
-// => { name: 'fast-toolkit' }
-
-const changes = diff({ role: 'user', active: true }, { role: 'admin', active: true });
-// => { added: {}, removed: {}, changed: { role: { from: 'user', to: 'admin' } } }
-
-const activeEmails = pipe(
-  ['a@example.com', null, 'b@example.com'],
-  (list) => list.filter(isDefined) // TypeScript narrows to string[]
-);
-
-const data = await retry(() => fetch('/api/users').then((r) => r.json() as Promise<User[]>), {
-  attempts: 3,
-  delay: 200,
-  backoff: 2,
+// 1. Immutable nested updates without mutating source
+const nextState = produce({ count: 1, tags: ['ts'] }, (draft) => {
+  draft.count += 4;
+  draft.tags.push('v1.1');
 });
+
+// 2. Redact sensitive keys recursively before logging
+const safeLog = redact({ user: 'heXCXms', auth: { token: 'secret-99', scope: 'admin' } });
+// => { user: 'heXCXms', auth: { token: '[REDACTED]', scope: 'admin' } }
+
+// 3. Reactive signal & bounded async queue
+const progress = createSignal(0);
+const queue = createQueue({ concurrency: 3 });
+
+// 4. Strict TypeScript narrowing inside pipe()
+const emails = pipe(
+  ['a@example.com', null, 'b@example.com'],
+  (list) => list.filter(isDefined) // string[]
+);
 ```
 
 #### 2. CommonJS
 ```js
 const ft = require('fast-toolkit');
 
-console.log(ft.camelCase('hello_world')); // 'helloWorld'
-console.log(ft.mask('9876543210'));      // '98******10'
+console.log(ft.formatCurrency(1250.5, 'USD', 'en-US')); // '$1,250.50'
+console.log(ft.fuzzyMatch('ftk', 'fast-toolkit'));       // { matched: true, score: ... }
 ```
 
-#### 3. Free CDN & Browser `<script>` (jsDelivr, unpkg, or Firebase CDN)
+#### 3. Free CDN & Browser `<script>`
 ```html
-<!-- Global browser bundle (window.FastToolkit / window._ft) via jsDelivr or unpkg -->
-<script src="https://cdn.jsdelivr.net/npm/fast-toolkit@1/dist/fast-toolkit.browser.js"></script>
+<!-- Global browser bundle (window.FastToolkit / window._ft) -->
+<script src="https://fast-toolkit-docs.web.app/cdn/fast-toolkit.min.js"></script>
 <script>
-  const { chunk, slugify, toggle } = window.FastToolkit;
-  console.log(slugify('Hello fast-toolkit!')); // 'hello-fast-toolkit'
+  const { produce, slugify, uuid } = window.FastToolkit;
+  console.log(slugify('Hello fast-toolkit!'), uuid());
 </script>
 
 <!-- Or ES Module via CDN -->
 <script type="module">
-  import { debounceAsync, prune } from 'https://cdn.jsdelivr.net/npm/fast-toolkit@1/dist/fast-toolkit.min.js';
+  import { toCsv, parseCsv, relativeTime } from 'https://fast-toolkit-docs.web.app/cdn/fast-toolkit.esm.js';
 </script>
 ```
 
 ---
 
-## Modern Highlights &amp; Unique APIs
+## What's New in v1.1.0 (24 New Developer Utilities)
 
-| Category | New Methods | What They Solve |
+| Category | New Methods | Use Case |
 | --- | --- | --- |
-| **Async** | `sleep`, `timeout`, `retry`, `pMap`, `debounceAsync`, `throttleAsync`, `tryCatch` | Promise retries with backoff, bounded concurrency, Promise-returning debounce, Go-style `[err, data]` tuples |
-| **Object** | `diff`, `prune`, `flattenObject`, `unflattenObject`, `freezeDeep` | Structural diffs, stripping empty form/API fields, dot-path flattening, deep immutability |
-| **Array (UI State)** | `toggle`, `move`, `insertAt`, `removeAt`, `paginate` | Immutable list selection, drag-and-drop reordering, and clean pagination metadata |
-| **Collection** | `groupMap`, `indexBy` | `Map`-based grouping preserving non-string keys |
-| **Function** | `memoize(fn, { ttl, maxSize })` | Prevents unbounded memory leaks with TTL expiration and LRU eviction |
-| **String** | `slugify`, `mask`, `truncateWords`, `stripHtml`, `formatBytes` | URL slugs, PII masking, word-safe truncation, byte formatting |
-| **TypeScript & Util** | `pipe`, `isDefined`, `isNonEmpty`, `invariant`, `assertNever`, `parseQuery`, `buildQuery`, `safeJsonParse` | Tree-shakable typed composition, TypeScript narrowing & assertions, safe JSON & URL query helpers |
-| **Math / Number / Date** | `median`, `percent`, `randomInt`, `formatDuration` | Statistical median, safe percentages, inclusive random integers, readable durations |
+| **Async & Rate Limit** | `poll`, `pFilter`, `createQueue`, `circuitBreaker`, `batchAsync`, `rateLimit` | Polling until ready, concurrent filtering, bounded task queues, resilient API breakers, request batching, sliding-window rate limits |
+| **State & Events** | `createSignal`, `createEmitter`, `produce` | Framework-agnostic reactive signals, typed pub/sub event bus, immutable draft updates |
+| **Object & Security** | `redact`, `sortKeys`, `renameKeys` | Log secret masking, deterministic JSON key sorting, safe immutable key renaming |
+| **Array & Collection** | `windowed`, `binarySearch`, `pivot` | Sliding windows, O(log n) sorted lookup, matrix cross-tabulation |
+| **String & CSV** | `interpolate`, `fuzzyMatch`, `stripAnsi`, `toCsv`, `parseCsv` | Eval-free template interpolation, command-palette fuzzy scoring, ANSI log stripping, RFC-4180 CSV serialization/parsing |
+| **Date, Number & Util** | `relativeTime`, `formatCurrency`, `uuid`, `coalesce` | Localized relative dates, Intl currency formatting, RFC-4122 v4 UUIDs, lazy fallback coalescing |
 
 ---
 
 ## Complete API Categories
 
-- **Array:** `chunk`, `compact`, `concat`, `difference`, `differenceBy`, `differenceWith`, `drop`, `dropRight`, `dropWhile`, `dropRightWhile`, `fill`, `findIndex`, `findLastIndex`, `first`, `head`, `flatten`, `flattenDeep`, `flattenDepth`, `fromPairs`, `indexOf`, `initial`, `intersection`, `intersectionBy`, `intersectionWith`, `join`, `last`, `lastIndexOf`, `nth`, `pull`, `pullAll`, `pullAt`, `remove`, `reverse`, `slice`, `sortedIndex`, `sortedUniq`, `tail`, `take`, `takeRight`, `takeWhile`, `takeRightWhile`, `union`, `unionBy`, `uniq`, `uniqBy`, `uniqWith`, `unzip`, `without`, `xor`, `xorBy`, `zip`, `zipObject`, `toggle`, `move`, `insertAt`, `removeAt`, `paginate`
-- **Collection:** `countBy`, `each`, `eachRight`, `every`, `filter`, `find`, `findLast`, `flatMap`, `flatMapDeep`, `flatMapDepth`, `forEach`, `forEachRight`, `groupBy`, `groupMap`, `includes`, `indexBy`, `invokeMap`, `keyBy`, `map`, `orderBy`, `partition`, `reduce`, `reduceRight`, `reject`, `sample`, `sampleSize`, `shuffle`, `size`, `some`, `sortBy`
-- **Object:** `assign`, `assignIn`, `extend`, `at`, `defaults`, `defaultsDeep`, `entries`, `entriesIn`, `toPairs`, `toPairsIn`, `findKey`, `findLastKey`, `forIn`, `forOwn`, `functions`, `functionsIn`, `get`, `has`, `hasIn`, `invert`, `invertBy`, `keys`, `keysIn`, `mapKeys`, `mapValues`, `merge`, `mergeWith`, `omit`, `omitBy`, `pick`, `pickBy`, `result`, `set`, `setWith`, `transform`, `unset`, `update`, `updateWith`, `values`, `valuesIn`, `diff`, `prune`, `flattenObject`, `unflattenObject`, `freezeDeep`
-- **String:** `camelCase`, `capitalize`, `deburr`, `endsWith`, `escape`, `escapeRegExp`, `kebabCase`, `lowerCase`, `lowerFirst`, `pad`, `padEnd`, `padStart`, `repeat`, `replace`, `snakeCase`, `split`, `startCase`, `startsWith`, `toLower`, `toUpper`, `trim`, `trimEnd`, `trimStart`, `truncate`, `unescape`, `upperCase`, `upperFirst`, `words`, `slugify`, `mask`, `truncateWords`, `stripHtml`, `formatBytes`
+- **Array:** `chunk`, `compact`, `concat`, `difference`, `differenceBy`, `differenceWith`, `drop`, `dropRight`, `dropWhile`, `dropRightWhile`, `fill`, `findIndex`, `findLastIndex`, `first`, `head`, `flatten`, `flattenDeep`, `flattenDepth`, `fromPairs`, `indexOf`, `initial`, `intersection`, `intersectionBy`, `intersectionWith`, `join`, `last`, `lastIndexOf`, `nth`, `pull`, `pullAll`, `pullAt`, `remove`, `reverse`, `slice`, `sortedIndex`, `sortedUniq`, `tail`, `take`, `takeRight`, `takeWhile`, `takeRightWhile`, `union`, `unionBy`, `uniq`, `uniqBy`, `uniqWith`, `unzip`, `without`, `xor`, `xorBy`, `zip`, `zipObject`, `toggle`, `move`, `insertAt`, `removeAt`, `paginate`, `windowed`, `binarySearch`
+- **Collection:** `countBy`, `each`, `eachRight`, `every`, `filter`, `find`, `findLast`, `flatMap`, `flatMapDeep`, `flatMapDepth`, `forEach`, `forEachRight`, `groupBy`, `groupMap`, `includes`, `indexBy`, `invokeMap`, `keyBy`, `map`, `orderBy`, `partition`, `pivot`, `reduce`, `reduceRight`, `reject`, `sample`, `sampleSize`, `shuffle`, `size`, `some`, `sortBy`
+- **Object:** `assign`, `assignIn`, `extend`, `at`, `defaults`, `defaultsDeep`, `entries`, `entriesIn`, `toPairs`, `toPairsIn`, `findKey`, `findLastKey`, `forIn`, `forOwn`, `functions`, `functionsIn`, `get`, `has`, `hasIn`, `invert`, `invertBy`, `keys`, `keysIn`, `mapKeys`, `mapValues`, `merge`, `mergeWith`, `omit`, `omitBy`, `pick`, `pickBy`, `result`, `set`, `setWith`, `transform`, `unset`, `update`, `updateWith`, `values`, `valuesIn`, `diff`, `prune`, `flattenObject`, `unflattenObject`, `freezeDeep`, `produce`, `redact`, `sortKeys`, `renameKeys`
+- **String:** `camelCase`, `capitalize`, `deburr`, `endsWith`, `escape`, `escapeRegExp`, `kebabCase`, `lowerCase`, `lowerFirst`, `pad`, `padEnd`, `padStart`, `repeat`, `replace`, `snakeCase`, `split`, `startCase`, `startsWith`, `toLower`, `toUpper`, `trim`, `trimEnd`, `trimStart`, `truncate`, `unescape`, `upperCase`, `upperFirst`, `words`, `slugify`, `mask`, `truncateWords`, `stripHtml`, `formatBytes`, `interpolate`, `fuzzyMatch`, `stripAnsi`, `toCsv`, `parseCsv`
 - **Lang & TypeScript Guards:** `castArray`, `clone`, `cloneWith`, `cloneDeep`, `cloneDeepWith`, `conformsTo`, `eq`, `gt`, `gte`, `lt`, `lte`, `isArguments`, `isArray`, `isArrayBuffer`, `isArrayLike`, `isArrayLikeObject`, `isBoolean`, `isDate`, `isDefined`, `isElement`, `isEmpty`, `isEqual`, `isEqualWith`, `isError`, `isFinite`, `isFunction`, `isInteger`, `isLength`, `isMap`, `isMatch`, `isMatchWith`, `isNaN`, `isNative`, `isNil`, `isNonEmpty`, `isNull`, `isNumber`, `isObject`, `isObjectLike`, `isPlainObject`, `isRegExp`, `isSafeInteger`, `isSet`, `isString`, `isSymbol`, `isTypedArray`, `isUndefined`, `isWeakMap`, `isWeakSet`, `safeJsonParse`, `toArray`, `toFinite`, `toInteger`, `toLength`, `toNumber`, `toPlainObject`, `toSafeInteger`, `toString`
-- **Function:** `after`, `ary`, `before`, `bind`, `curry`, `curryRight`, `debounce`, `defer`, `delay`, `flip`, `memoize`, `negate`, `once`, `overArgs`, `partial`, `partialRight`, `rearg`, `rest`, `spread`, `throttle`, `unary`, `wrap`
-- **Async:** `sleep`, `timeout`, `retry`, `pMap`, `debounceAsync`, `throttleAsync`, `tryCatch`
-- **Math, Number & Date:** `add`, `subtract`, `multiply`, `divide`, `ceil`, `floor`, `round`, `sum`, `sumBy`, `mean`, `meanBy`, `max`, `maxBy`, `min`, `minBy`, `median`, `percent`, `clamp`, `inRange`, `random`, `randomInt`, `now`, `formatDuration`
-- **Util & Seq:** `attempt`, `cond`, `conforms`, `constant`, `defaultTo`, `flow`, `flowRight`, `identity`, `iteratee`, `matches`, `matchesProperty`, `method`, `methodOf`, `noop`, `nthArg`, `over`, `overEvery`, `overSome`, `property`, `propertyOf`, `range`, `rangeRight`, `stubArray`, `stubFalse`, `stubObject`, `stubString`, `stubTrue`, `times`, `toPath`, `uniqueId`, `invariant`, `assertNever`, `parseQuery`, `buildQuery`, `pipe`, `tap`, `thru`, `chain`
+- **Function:** `after`, `ary`, `before`, `bind`, `curry`, `curryRight`, `debounce`, `defer`, `delay`, `flip`, `memoize`, `negate`, `once`, `overArgs`, `partial`, `partialRight`, `rateLimit`, `rearg`, `rest`, `spread`, `throttle`, `unary`, `wrap`
+- **Async:** `sleep`, `timeout`, `retry`, `pMap`, `pFilter`, `debounceAsync`, `throttleAsync`, `tryCatch`, `poll`, `createQueue`, `circuitBreaker`, `batchAsync`
+- **Math, Number & Date:** `add`, `subtract`, `multiply`, `divide`, `ceil`, `floor`, `round`, `sum`, `sumBy`, `mean`, `meanBy`, `max`, `maxBy`, `min`, `minBy`, `median`, `percent`, `clamp`, `inRange`, `random`, `randomInt`, `formatCurrency`, `now`, `formatDuration`, `relativeTime`
+- **Util & Seq:** `attempt`, `cond`, `conforms`, `constant`, `defaultTo`, `flow`, `flowRight`, `identity`, `iteratee`, `matches`, `matchesProperty`, `method`, `methodOf`, `noop`, `nthArg`, `over`, `overEvery`, `overSome`, `property`, `propertyOf`, `range`, `rangeRight`, `stubArray`, `stubFalse`, `stubObject`, `stubString`, `stubTrue`, `times`, `toPath`, `uniqueId`, `invariant`, `assertNever`, `parseQuery`, `buildQuery`, `createEmitter`, `uuid`, `coalesce`, `pipe`, `tap`, `thru`, `chain`, `createSignal`
 
 ---
 
-## Interactive Browser Example & Development
+## Interactive Browser Console & Development
 
-- Open [`examples/index.html`](examples/index.html) or [`docs/index.html`](docs/index.html) directly in your browser (works even via `file://` without a server!), or run:
+- Open [`examples/index.html`](examples/index.html) or [`docs/index.html`](docs/index.html) directly in your browser (works offline via `file://`), or visit [**fast-toolkit-docs.web.app**](https://fast-toolkit-docs.web.app/):
   ```bash
-  npm run example   # Serves interactive playground at http://localhost:4173/
-  npm test          # Builds ESM/CJS/browser/CDN bundles and runs all unit tests
-  npm run bench     # Runs micro-benchmarks (ops/sec) across core functions
+  npm run example   # Serves retro interactive playground at http://localhost:4173/
+  npm test          # Builds ESM/CJS/browser/CDN bundles, typechecks, and runs all tests
+  npm run bench     # Runs micro-benchmarks (ops/sec)
   npm run size      # Prints per-module & gzip bundle size report
   ```
 

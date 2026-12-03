@@ -242,3 +242,166 @@ test('Math, Number, Date, Util, and Seq methods', () => {
   );
   assert.deepEqual(piped, [[1, 2], [3, 4]]);
 });
+
+test('v1.1.0 Array, Collection, Object, String, Date, Number, and Util utilities', () => {
+  // Array
+  assert.deepEqual(ft.windowed([10, 20, 30, 40], 2), [[10, 20], [20, 30], [30, 40]]);
+  assert.deepEqual(ft.windowed([1, 2, 3, 4], 2, 2), [[1, 2], [3, 4]]);
+  assert.equal(ft.binarySearch([10, 20, 30, 40, 50], 40), 3);
+  assert.equal(ft.binarySearch([10, 20, 30], 99), -1);
+
+  // Collection
+  const pivoted = ft.pivot(
+    [
+      { dept: 'eng', q: 'Q1', cost: 10 },
+      { dept: 'eng', q: 'Q2', cost: 20 },
+      { dept: 'eng', q: 'Q1', cost: 5 },
+    ],
+    'dept',
+    'q',
+    (items) => ft.sumBy(items, 'cost')
+  );
+  assert.deepEqual(pivoted, { eng: { Q1: 15, Q2: 20 } });
+
+  // Object
+  const original = { user: { name: 'Ada', score: 1 }, tags: ['ts'] };
+  const next = ft.produce(original, (draft) => {
+    draft.user.score += 9;
+    draft.tags.push('fast');
+  });
+  assert.equal(original.user.score, 1);
+  assert.deepEqual(original.tags, ['ts']);
+  assert.equal(next.user.score, 10);
+  assert.deepEqual(next.tags, ['ts', 'fast']);
+
+  assert.deepEqual(ft.redact({ user: 'heXCXms', auth: { token: 'abc', password: 'pw' } }), {
+    user: 'heXCXms',
+    auth: { token: '[REDACTED]', password: '[REDACTED]' },
+  });
+  assert.equal(JSON.stringify(ft.sortKeys({ z: 1, a: { d: 4, b: 2 } })), '{"a":{"b":2,"d":4},"z":1}');
+  assert.deepEqual(ft.renameKeys({ first_name: 'Ada', age: 30 }, { first_name: 'firstName' }), {
+    firstName: 'Ada',
+    age: 30,
+  });
+  assert.equal(({}).polluted, undefined);
+
+  // String & CSV
+  assert.equal(ft.interpolate('Hello {{user.name}}, plan: {{plan}}', { user: { name: 'Ada' }, plan: 'Pro' }), 'Hello Ada, plan: Pro');
+  assert.equal(ft.interpolate('No {{__proto__.polluted}} leak', {}), 'No  leak');
+  const fm = ft.fuzzyMatch('ftk', 'fast-toolkit');
+  assert.equal(fm.matched, true);
+  assert.equal(fm.score > 0, true);
+  assert.equal(ft.fuzzyMatch('xyz', 'fast-toolkit').matched, false);
+  assert.equal(ft.stripAnsi('\x1b[32mPASS\x1b[0m'), 'PASS');
+
+  const csvText = ft.toCsv([
+    { name: 'Ada, L.', role: 'admin' },
+    { name: 'Linus', role: 'dev' },
+  ]);
+  assert.equal(csvText, 'name,role\n"Ada, L.",admin\nLinus,dev');
+  assert.deepEqual(ft.parseCsv(csvText), [
+    { name: 'Ada, L.', role: 'admin' },
+    { name: 'Linus', role: 'dev' },
+  ]);
+
+  // Date, Number, Util, Signal
+  const twoHoursAgo = Date.now() - 2 * 3600 * 1000;
+  assert.equal(ft.relativeTime(twoHoursAgo), '2 hours ago');
+  assert.equal(ft.formatCurrency(1250.5, 'USD', 'en-US'), '$1,250.50');
+  assert.match(ft.uuid(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+
+  let lazyRan = false;
+  assert.equal(
+    ft.coalesce(null, undefined, '', () => {
+      lazyRan = true;
+      return 'fallback';
+    }, 'never'),
+    'fallback'
+  );
+  assert.equal(lazyRan, true);
+
+  const bus = ft.createEmitter();
+  const seen = [];
+  const off = bus.on('save', (x) => seen.push(x));
+  bus.once('save', (x) => seen.push(x * 10));
+  bus.emit('save', 4);
+  off();
+  bus.emit('save', 5);
+  assert.deepEqual(seen, [4, 40]);
+
+  const sig = ft.createSignal(1);
+  const sigLog = [];
+  const stop = sig.subscribe((v) => sigLog.push(v));
+  sig.update((n) => n + 2);
+  sig.set(3); // no-op when equal
+  stop();
+  sig.set(10);
+  assert.deepEqual(sigLog, [3]);
+  assert.equal(sig.get(), 10);
+});
+
+test('v1.1.0 Async & Concurrency utilities (poll, pFilter, createQueue, circuitBreaker, batchAsync, rateLimit)', async () => {
+  let step = 0;
+  const polled = await ft.poll(
+    () => ({ count: ++step, ready: step >= 3 }),
+    (r) => r.ready,
+    { interval: 5, maxAttempts: 5 }
+  );
+  assert.equal(polled.count, 3);
+
+  const evens = await ft.pFilter([1, 2, 3, 4, 5], async (n) => {
+    await ft.sleep(3);
+    return n % 2 === 0;
+  }, { concurrency: 2 });
+  assert.deepEqual(evens, [2, 4]);
+
+  const q = ft.createQueue({ concurrency: 2 });
+  let peak = 0;
+  let active = 0;
+  const qRes = await Promise.all(
+    [1, 2, 3, 4].map((n) =>
+      q.add(async () => {
+        active++;
+        if (active > peak) peak = active;
+        await ft.sleep(10);
+        active--;
+        return n * 2;
+      })
+    )
+  );
+  assert.equal(peak <= 2, true);
+  assert.deepEqual(qRes, [2, 4, 6, 8]);
+
+  let failCount = 0;
+  const guarded = ft.circuitBreaker(async (shouldFail) => {
+    if (shouldFail) {
+      failCount++;
+      throw new Error('down');
+    }
+    return 'healthy';
+  }, { failureThreshold: 2, cooldownMs: 30 });
+
+  await assert.rejects(() => guarded(true), /down/);
+  await assert.rejects(() => guarded(true), /down/);
+  assert.equal(guarded.getState(), 'OPEN');
+  await assert.rejects(() => guarded(false), /Circuit is OPEN/);
+  assert.equal(failCount, 2);
+  await ft.sleep(35);
+  assert.equal(await guarded(false), 'healthy');
+  assert.equal(guarded.getState(), 'CLOSED');
+
+  let batchCalls = 0;
+  const load = ft.batchAsync(async (ids) => {
+    batchCalls++;
+    return ids.map((id) => `user:${id}`);
+  }, { wait: 10 });
+  const batched = await Promise.all([load(1), load(2), load(3)]);
+  assert.equal(batchCalls, 1);
+  assert.deepEqual(batched, ['user:1', 'user:2', 'user:3']);
+
+  const limited = ft.rateLimit(async (v) => v, { limit: 2, interval: 25 });
+  const t0 = Date.now();
+  const rlRes = await Promise.all([limited('a'), limited('b'), limited('c')]);
+  assert.deepEqual(rlRes, ['a', 'b', 'c']);
+  assert.equal(Date.now() - t0 >= 15, true);
+});

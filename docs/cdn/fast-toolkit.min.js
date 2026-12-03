@@ -717,6 +717,33 @@ hasNext:current<totalPages,
 hasPrev:current>1,
 };
 }
+function windowed(arr,size=2,step=1){
+if(!Array.isArray(arr)||size<1||step<1||arr.length<size)return[];
+const w=Math.trunc(size);
+const s=Math.trunc(step);
+const out=[];
+for(let i=0;i<=arr.length-w;i+=s){
+out.push(arr.slice(i,i+w));
+}
+return out;
+}
+function binarySearch(
+sortedArr,
+target,
+compare=(a,b)=>(a<b?-1:a>b?1:0)
+){
+if(!Array.isArray(sortedArr)||!sortedArr.length)return-1;
+let low=0;
+let high=sortedArr.length-1;
+while(low<=high){
+const mid=(low+high)>>>1;
+const cmp=compare(sortedArr[mid],target);
+if(cmp===0)return mid;
+if(cmp<0)low=mid+1;
+else high=mid-1;
+}
+return-1;
+}
 function entriesOf(collection){
 if(collection==null)return[];
 if(Array.isArray(collection)||typeof collection==='string'||isArrayLike(collection)){
@@ -1006,6 +1033,32 @@ return(collection).length;
 }
 if(collection instanceof Map||collection instanceof Set)return collection.size;
 return Object.keys(collection).length;
+}
+function pivot(
+rows,
+rowKey,
+colKey,
+reducer=((g)=>g)
+){
+const getRow=toIteratee(rowKey);
+const getCol=toIteratee(colKey);
+const buckets={};
+for(const item of rows||[]){
+const rk=String(getRow(item));
+const ck=String(getCol(item));
+if(rk==='__proto__'||rk==='constructor'||rk==='prototype')continue;
+if(ck==='__proto__'||ck==='constructor'||ck==='prototype')continue;
+const rowBucket=buckets[rk]||(buckets[rk]={});
+(rowBucket[ck]||(rowBucket[ck]=[])).push(item);
+}
+const out={};
+for(const[rk,cols]of Object.entries(buckets)){
+out[rk]={};
+for(const[ck,items]of Object.entries(cols)){
+out[rk][ck]=reducer(items);
+}
+}
+return out;
 }
 function assign(target,...sources){
 if(!isObjectLike(target))return target;
@@ -1380,6 +1433,59 @@ Object.freeze(obj);
 for(const k of Object.keys(obj))freezeDeep(obj[k]);
 return obj;
 }
+function produce(base,recipe){
+const draft=baseCloneDeep(base);
+const res=recipe(draft);
+return res===undefined?draft:(res);
+}
+const DEFAULT_SENSITIVE_RE=/^(password|pass|pwd|secret|token|apikey|api_key|authorization|auth|cookie|ssn|creditcard)$/i;
+function redact(
+value,
+keys,
+placeholder='[REDACTED]',
+seen=new WeakSet()
+){
+if(!isObjectLike(value))return value;
+if(seen.has(value))return value;
+seen.add(value);
+if(Array.isArray(value)){
+return value.map((item)=>redact(item,keys,placeholder,seen));
+}
+if(!isPlainObject(value))return value;
+const isSensitive=(k)=>{
+if(!keys)return DEFAULT_SENSITIVE_RE.test(k);
+if(typeof keys==='function')return keys(k);
+return keys.some((pattern)=>(pattern instanceof RegExp?pattern.test(k):pattern.toLowerCase()===k.toLowerCase()));
+};
+const out={};
+for(const[k,v]of Object.entries(value)){
+if(!isSafeKey(k))continue;
+out[k]=isSensitive(k)&&!isPlainObject(v)&&!Array.isArray(v)?placeholder:redact(v,keys,placeholder,seen);
+}
+return out;
+}
+function sortKeys(value){
+if(Array.isArray(value))return value.map((item)=>sortKeys(item));
+if(!isPlainObject(value))return value;
+const out={};
+for(const k of Object.keys(value).sort()){
+if(isSafeKey(k))out[k]=sortKeys(value[k]);
+}
+return out;
+}
+function renameKeys(
+obj,
+keyMap
+){
+const out={};
+if(!isObjectLike(obj))return out;
+for(const[k,v]of Object.entries(obj)){
+if(!isSafeKey(k))continue;
+const nextKey=Object.prototype.hasOwnProperty.call(keyMap,k)?keyMap[k]:k;
+if(isSafeKey(nextKey))out[nextKey]=v;
+}
+return out;
+}
 const HTML_ESCAPE={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const HTML_UNESCAPE={'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'",'&#x27;':"'"};
 const WORD_RE=/[A-Z]{2,}(?=[A-Z][a-z]+[0-9]*|\b)|[A-Z]?[a-z]+[0-9]*|[A-Z]+|[0-9]+/g;
@@ -1390,6 +1496,8 @@ const REGEXP_ESC_RE=/[\\^$.*+?()[\]{}|]/g;
 const SLUG_NON_ALNUM_RE=/[^a-z0-9]+/g;
 const HTML_TAG_RE=/<[^>]*>/g;
 const WHITESPACE_RE=/\s+/;
+const INTERPOLATE_RE=/\{\{\s*([^}]+?)\s*\}\}|\{([a-zA-Z0-9_.$[\]]+)\}/g;
+const ANSI_RE=/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g;
 const words=(str='',pattern)=>{
 const s=str==null?'':String(str);
 return s.match(pattern||WORD_RE)||[];
@@ -1496,6 +1604,106 @@ const units=['B','KB','MB','GB','TB','PB'];
 const i=Math.min(Math.floor(Math.log(abs)/Math.log(k)),units.length-1);
 const val=parseFloat((abs/k**i).toFixed(Math.max(0,decimals)));
 return`${sign}${val} ${units[i]}`;
+}
+function interpolate(template='',data={},fallback=''){
+return String(template??'').replace(INTERPOLATE_RE,(_m,doubleKey,singleKey)=>{
+const key=String(doubleKey??singleKey).trim();
+const val=baseGet(data,key);
+return val===undefined||val===null?fallback:String(val);
+});
+}
+function fuzzyMatch(query='',target=''){
+const q=String(query??'').toLowerCase();
+const t=String(target??'').toLowerCase();
+if(!q)return{matched:true,score:1};
+if(!t||q.length>t.length)return{matched:false,score:0};
+let qi=0;
+let consecutive=0;
+let bonus=0;
+for(let ti=0;ti<t.length&&qi<q.length;ti++){
+if(t[ti]===q[qi]){
+consecutive++;
+bonus+=consecutive+(ti===0||/[\s_-]/.test(t[ti-1])?2:0);
+qi++;
+}else{
+consecutive=0;
+}
+}
+if(qi!==q.length)return{matched:false,score:0};
+const raw=bonus/(q.length*3+(t.length-q.length)*0.25);
+return{matched:true,score:Math.min(1,Number(raw.toFixed(2)))};
+}
+const stripAnsi=(str='')=>String(str??'').replace(ANSI_RE,'');
+function toCsv(rows,{delimiter=',',headers}={}){
+if(!Array.isArray(rows)||!rows.length)return'';
+const cols=headers?.length?headers:Object.keys(rows[0]||{});
+const esc=(val)=>{
+const s=val==null?'':String(val);
+return s.includes(delimiter)||s.includes('"')||s.includes('\n')||s.includes('\r')
+?`"${s.replace(/"/g, '""')}"`
+:s;
+};
+const lines=[cols.map(esc).join(delimiter)];
+for(let i=0;i<rows.length;i++){
+const row=rows[i]||{};
+lines.push(cols.map((c)=>esc(row[c])).join(delimiter));
+}
+return lines.join('\n');
+}
+function parseCsv(
+csv='',
+{delimiter=',',headers}={}
+){
+const input=String(csv??'').trim();
+if(!input)return[];
+const rows=[];
+let row=[];
+let cell='';
+let inQuotes=false;
+for(let i=0;i<input.length;i++){
+const ch=input[i];
+const next=input[i+1];
+if(inQuotes){
+if(ch==='"'&&next==='"'){
+cell+='"';
+i++;
+}else if(ch==='"'){
+inQuotes=false;
+}else{
+cell+=ch;
+}
+}else if(ch==='"'){
+inQuotes=true;
+}else if(ch===delimiter){
+row.push(cell);
+cell='';
+}else if(ch==='\r'&&next==='\n'){
+row.push(cell);
+rows.push(row);
+row=[];
+cell='';
+i++;
+}else if(ch==='\n'||ch==='\r'){
+row.push(cell);
+rows.push(row);
+row=[];
+cell='';
+}else{
+cell+=ch;
+}
+}
+row.push(cell);
+rows.push(row);
+if(!rows.length)return[];
+const cols=headers?.length?headers:rows.shift();
+return rows.map((vals)=>{
+const obj={};
+for(let i=0;i<cols.length;i++){
+const k=cols[i];
+if(isSafeKey(k))obj[k]=vals[i]??'';
+}
+return obj;
+});
 }
 function after(n,fn){
 let count=Math.trunc(n);
@@ -1689,6 +1897,38 @@ function(args){
 return fn.apply(this,Array.isArray(args)?args:[]);
 };
 const wrap=(value,wrapper)=>partial(wrapper,value);
+function rateLimit(
+fn,
+{limit=5,interval=1000}={}
+){
+const max=Math.max(1,Math.trunc(limit));
+const timestamps=[];
+const queue=[];
+let timer=null;
+const drain=()=>{
+timer=null;
+const now=Date.now();
+while(timestamps.length&&now-timestamps[0]>=interval)timestamps.shift();
+while(queue.length&&timestamps.length<max){
+timestamps.push(Date.now());
+queue.shift()();
+}
+if(queue.length&&!timer){
+const wait=Math.max(1,interval-(Date.now()-timestamps[0]));
+timer=setTimeout(drain,wait);
+}
+};
+return function(...args){
+return new Promise((resolve,reject)=>{
+queue.push(()=>{
+Promise.resolve()
+.then(()=>fn.apply(this,args))
+.then(resolve,reject);
+});
+drain();
+});
+};
+}
 const sleep=(ms)=>
 new Promise((resolve)=>setTimeout(resolve,Math.max(0,ms)));
 function timeout(promise,ms,message=`Timed out after ${ms}ms`){
@@ -1789,6 +2029,151 @@ return[null,res];
 }catch(err){
 return[err instanceof Error?err:new Error(String(err)),undefined];
 }
+}
+async function poll(
+fn,
+until,
+{interval=250,maxAttempts=20,timeoutMs,signal}={}
+){
+const started=Date.now();
+for(let attempt=1;attempt<=Math.max(1,maxAttempts);attempt++){
+if(signal?.aborted)throw new Error('Polling aborted');
+if(timeoutMs!==undefined&&Date.now()-started>=timeoutMs){
+throw new Error(`Polling timed out after ${timeoutMs}ms`);
+}
+const res=await fn(attempt);
+if(until(res))return res;
+if(attempt<maxAttempts&&interval>0)await sleep(interval);
+}
+throw new Error(`Polling exceeded ${maxAttempts} attempts`);
+}
+async function pFilter(
+items,
+predicate,
+options={}
+){
+const list=Array.from(items||[]);
+const flags=await pMap(list,async(item,i,arr)=>Boolean(await predicate(item,i,arr)),options);
+const out=[];
+for(let i=0;i<list.length;i++)if(flags[i])out.push(list[i]);
+return out;
+}
+function createQueue({concurrency=2}={}){
+const limit=Math.max(1,Math.trunc(concurrency));
+const queue=[];
+let active=0;
+let paused=false;
+const next=()=>{
+while(!paused&&active<limit&&queue.length>0){
+const run=queue.shift();
+run();
+}
+};
+return{
+add(task){
+return new Promise((resolve,reject)=>{
+queue.push(()=>{
+active++;
+Promise.resolve()
+.then(task)
+.then(resolve,reject)
+.finally(()=>{
+active--;
+next();
+});
+});
+next();
+});
+},
+pause(){
+paused=true;
+},
+resume(){
+paused=false;
+next();
+},
+get size(){
+return queue.length;
+},
+get activeCount(){
+return active;
+},
+};
+}
+function circuitBreaker(
+fn,
+{failureThreshold=3,cooldownMs=5000}={}
+)
+{
+let failures=0;
+let state='CLOSED';
+let openedAt=0;
+const wrapped=async function(...args){
+if(state==='OPEN'){
+if(Date.now()-openedAt>=cooldownMs){
+state='HALF_OPEN';
+}else{
+const err=new Error(`Circuit is OPEN (cooldown ${cooldownMs}ms)`);
+err.name='CircuitOpenError';
+throw err;
+}
+}
+try{
+const result=await fn.apply(this,args);
+failures=0;
+state='CLOSED';
+return result;
+}catch(err){
+failures++;
+if(failures>=failureThreshold||state==='HALF_OPEN'){
+state='OPEN';
+openedAt=Date.now();
+}
+throw err;
+}
+};
+wrapped.getState=()=>(state==='OPEN'&&Date.now()-openedAt>=cooldownMs?'HALF_OPEN':state);
+wrapped.reset=()=>{
+failures=0;
+state='CLOSED';
+openedAt=0;
+};
+return wrapped;
+}
+function batchAsync(
+batchFn,
+{wait=10,maxBatchSize=50}={}
+){
+let timer=null;
+let pending=[];
+const flush=async()=>{
+timer=null;
+const batch=pending;
+pending=[];
+if(!batch.length)return;
+try{
+const res=await batchFn(batch.map((b)=>b.key));
+if(res instanceof Map){
+batch.forEach((b)=>b.resolve(res.get(b.key)));
+}else{
+batch.forEach((b,idx)=>b.resolve(res[idx]));
+}
+}catch(err){
+batch.forEach((b)=>b.reject(err));
+}
+};
+return(key)=>
+new Promise((resolve,reject)=>{
+pending.push({key,resolve,reject});
+if(pending.length>=maxBatchSize){
+if(timer)clearTimeout(timer);
+void flush();
+}else if(!timer){
+timer=setTimeout(()=>{
+void flush();
+},wait);
+}
+});
 }
 const roundBy=(fn,n,precision=0)=>{
 const factor=10**Math.trunc(precision);
@@ -1903,6 +2288,14 @@ if(isFloat)return lo+Math.random()*(hi-lo);
 return Math.floor(Math.random()*(hi-lo+1))+lo;
 }
 const randomInt=(min,max)=>random(Math.ceil(min),Math.floor(max),false);
+function formatCurrency(
+amount,
+currency='USD',
+locale='en-US',
+options={}
+){
+return new Intl.NumberFormat(locale,{style:'currency',currency,...options}).format(amount);
+}
 const now=()=>Date.now();
 function formatDuration(ms){
 if(!Number.isFinite(ms)||ms<0)return'0ms';
@@ -1917,6 +2310,28 @@ if(h)parts.push(`${h}h`);
 if(m)parts.push(`${m}m`);
 if(s||!parts.length)parts.push(`${s}s`);
 return parts.join(' ');
+}
+function relativeTime(
+date,
+baseDate=Date.now(),
+locale='en'
+){
+const targetMs=date instanceof Date?date.getTime():new Date(date).getTime();
+const baseMs=baseDate instanceof Date?baseDate.getTime():new Date(baseDate).getTime();
+if(!Number.isFinite(targetMs)||!Number.isFinite(baseMs))return'';
+const diffSec=Math.round((targetMs-baseMs)/1000);
+const absSec=Math.abs(diffSec);
+const rtf=new Intl.RelativeTimeFormat(locale,{numeric:'auto'});
+if(absSec<60)return rtf.format(diffSec,'second');
+const diffMin=Math.round(diffSec/60);
+if(Math.abs(diffMin)<60)return rtf.format(diffMin,'minute');
+const diffHour=Math.round(diffSec/3600);
+if(Math.abs(diffHour)<24)return rtf.format(diffHour,'hour');
+const diffDay=Math.round(diffSec/86400);
+if(Math.abs(diffDay)<30)return rtf.format(diffDay,'day');
+const diffMonth=Math.round(diffSec/2592000);
+if(Math.abs(diffMonth)<12)return rtf.format(diffMonth,'month');
+return rtf.format(Math.round(diffSec/31536000),'year');
 }
 function attempt(fn,...args){
 try{
@@ -2052,6 +2467,60 @@ else sp.append(k,String(v));
 }
 return sp.toString();
 }
+function createEmitter(){
+const map=new Map();
+const off=(event,listener)=>{
+map.get(event)?.delete(listener);
+};
+const on=(event,listener)=>{
+let set=map.get(event);
+if(!set){
+set=new Set();
+map.set(event,set);
+}
+set.add(listener);
+return()=>off(event,listener);
+};
+const once=(event,listener)=>{
+const wrapper=(...args)=>{
+off(event,wrapper);
+listener(...args);
+};
+return on(event,wrapper);
+};
+const emit=(event,...args)=>{
+const set=map.get(event);
+if(!set)return;
+for(const fn of Array.from(set))fn(...args);
+};
+const clear=(event)=>{
+if(event===undefined)map.clear();
+else map.delete(event);
+};
+return{on,once,off,emit,clear};
+}
+function uuid(){
+const c=globalThis.crypto;
+if(c&&typeof c.randomUUID==='function')return c.randomUUID();
+const bytes=new Uint8Array(16);
+if(c&&typeof c.getRandomValues==='function'){
+c.getRandomValues(bytes);
+}else{
+for(let i=0;i<16;i++)bytes[i]=(Math.random()*256)|0;
+}
+bytes[6]=(bytes[6]&0x0f)|0x40;
+bytes[8]=(bytes[8]&0x3f)|0x80;
+const hex=Array.from(bytes,(b)=>b.toString(16).padStart(2,'0'));
+return`${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10, 16).join('')}`;
+}
+function coalesce(...values){
+for(let i=0;i<values.length;i++){
+const raw=values[i];
+const val=typeof raw==='function'?(raw)():raw;
+if(val!==null&&val!==undefined&&(val)!=='')return val;
+}
+return undefined;
+}
 function pipe(value,...fns){
 let acc=value;
 for(let i=0;i<fns.length;i++)acc=fns[i](acc);
@@ -2073,8 +2542,29 @@ valueOf:()=>value,
 toJSON:()=>value,
 };
 }
-const VERSION='1.0.1';
-const ft={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,after,before,curry,curryRight,debounce,memoize,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,randomInt,formatDuration,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,thru};
+function createSignal(initial){
+let value=initial;
+const listeners=new Set();
+return{
+get:()=>value,
+set(next){
+if(Object.is(value,next))return;
+value=next;
+for(const fn of listeners)fn(value);
+},
+update(updater){
+this.set(updater(value));
+},
+subscribe(listener){
+listeners.add(listener);
+return()=>{
+listeners.delete(listener);
+};
+},
+};
+}
+const VERSION='1.1.0';
+const ft={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,windowed,binarySearch,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,pivot,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,produce,redact,sortKeys,renameKeys,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,interpolate,fuzzyMatch,toCsv,parseCsv,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,stripAnsi,after,before,curry,curryRight,debounce,memoize,rateLimit,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,poll,pFilter,createQueue,circuitBreaker,batchAsync,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,formatCurrency,randomInt,formatDuration,relativeTime,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,createEmitter,uuid,coalesce,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,createSignal,thru};
 g.FastToolkit = ft;
 g._ft = ft;
 })(typeof globalThis!=='undefined'?globalThis:window);

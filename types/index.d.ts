@@ -54,6 +54,51 @@ export interface DiffResult {
   changed: Record<string, { from: unknown; to: unknown } | DiffResult>;
 }
 
+export interface PollOptions {
+  interval?: number;
+  maxAttempts?: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface AsyncQueue {
+  add<T>(task: () => Promise<T> | T): Promise<T>;
+  pause(): void;
+  resume(): void;
+  readonly size: number;
+  readonly activeCount: number;
+}
+
+export interface CircuitBreakerOptions {
+  failureThreshold?: number;
+  cooldownMs?: number;
+}
+
+export interface FuzzyMatchResult {
+  matched: boolean;
+  score: number;
+}
+
+export interface CsvOptions {
+  delimiter?: string;
+  headers?: string[];
+}
+
+export interface Signal<T> {
+  get(): T;
+  set(next: T): void;
+  update(updater: (current: T) => T): void;
+  subscribe(listener: (value: T) => void): () => void;
+}
+
+export interface Emitter<Events extends Record<string, unknown[]> = Record<string, any[]>> {
+  on<K extends keyof Events>(event: K, listener: (...args: Events[K]) => void): () => void;
+  once<K extends keyof Events>(event: K, listener: (...args: Events[K]) => void): () => void;
+  off<K extends keyof Events>(event: K, listener: (...args: Events[K]) => void): void;
+  emit<K extends keyof Events>(event: K, ...args: Events[K]): void;
+  clear(event?: keyof Events): void;
+}
+
 export const VERSION: string;
 
 // Array
@@ -114,6 +159,8 @@ export function move<T>(arr: readonly T[], fromIndex: number, toIndex: number): 
 export function insertAt<T>(arr: readonly T[], index: number, ...items: T[]): T[];
 export function removeAt<T>(arr: readonly T[], index: number): T[];
 export function paginate<T>(arr: readonly T[], page?: number, pageSize?: number): PaginationResult<T>;
+export function windowed<T>(arr: readonly T[], size?: number, step?: number): T[][];
+export function binarySearch<T>(sortedArr: readonly T[], target: T, compare?: (a: T, b: T) => number): number;
 
 // Collection
 export function countBy<T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T>): Record<string, number>;
@@ -147,6 +194,7 @@ export function shuffle<T>(collection: readonly T[] | Record<string, T>): T[];
 export function size(collection: unknown): number;
 export function some<T>(collection: readonly T[] | Record<string, T>, predicate?: Iteratee<T, boolean>): boolean;
 export function sortBy<T>(collection: readonly T[] | Record<string, T>, ...iteratees: Array<Iteratee<T> | ReadonlyArray<Iteratee<T>>>): T[];
+export function pivot<T, R = T[]>(rows: readonly T[], rowKey: Iteratee<T>, colKey: Iteratee<T>, reducer?: (group: T[]) => R): Record<string, Record<string, R>>;
 
 // Object
 export function assign<T extends object>(target: T, ...sources: object[]): T;
@@ -196,6 +244,10 @@ export function prune<T>(value: T, options?: { removeEmptyStrings?: boolean; rem
 export function flattenObject(obj: Record<string, unknown>, prefix?: string, separator?: string): Record<string, unknown>;
 export function unflattenObject(obj: Record<string, unknown>): Record<string, unknown>;
 export function freezeDeep<T>(obj: T): Readonly<T>;
+export function produce<T>(base: T, recipe: (draft: T) => void | T): T;
+export function redact<T>(value: T, keys?: ReadonlyArray<string | RegExp> | ((key: string) => boolean), placeholder?: string): T;
+export function sortKeys<T>(value: T): T;
+export function renameKeys<T extends Record<string, unknown>>(obj: T, keyMap: Record<string, string>): Record<string, unknown>;
 
 // String
 export function camelCase(str?: string): string;
@@ -231,6 +283,11 @@ export function mask(str?: string, options?: { start?: number; end?: number; cha
 export function truncateWords(str?: string, maxWords?: number, omission?: string): string;
 export function stripHtml(str?: string): string;
 export function formatBytes(bytes: number, decimals?: number): string;
+export function interpolate(template?: string, data?: Record<string, unknown>, fallback?: string): string;
+export function fuzzyMatch(query?: string, target?: string): FuzzyMatchResult;
+export function stripAnsi(str?: string): string;
+export function toCsv(rows: ReadonlyArray<Record<string, unknown>>, options?: CsvOptions): string;
+export function parseCsv(csv?: string, options?: CsvOptions): Array<Record<string, string>>;
 
 // Lang
 export function castArray<T>(value?: T | T[]): T[];
@@ -315,6 +372,7 @@ export function spread(fn: (...args: any[]) => any): (args: readonly unknown[]) 
 export function throttle<T extends (...args: any[]) => any>(fn: T, wait?: number, options?: Pick<DebounceOptions, 'leading' | 'trailing'>): DebouncedFunction<T>;
 export function unary<T extends (...args: any[]) => any>(fn: T): (arg: Parameters<T>[0]) => ReturnType<T>;
 export function wrap<T, R>(value: T, wrapper: (val: T, ...args: any[]) => R): (...args: any[]) => R;
+export function rateLimit<T extends (...args: any[]) => any>(fn: T, options?: { limit?: number; interval?: number }): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>;
 
 // Async
 export function sleep(ms: number): Promise<void>;
@@ -324,6 +382,11 @@ export function pMap<T, R>(items: Iterable<T>, mapper: (item: T, index: number, 
 export function debounceAsync<T extends (...args: any[]) => Promise<any>>(fn: T, wait?: number): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>;
 export function throttleAsync<T extends (...args: any[]) => Promise<any>>(fn: T, wait?: number): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>;
 export function tryCatch<T>(fnOrPromise: Promise<T> | ((...args: any[]) => Promise<T> | T), ...args: unknown[]): Promise<[Error, undefined] | [null, T]>;
+export function poll<T>(fn: (attempt: number) => Promise<T> | T, until: (result: T) => boolean, options?: PollOptions): Promise<T>;
+export function pFilter<T>(items: Iterable<T>, predicate: (item: T, index: number, array: T[]) => Promise<boolean> | boolean, options?: { concurrency?: number }): Promise<T[]>;
+export function createQueue(options?: { concurrency?: number }): AsyncQueue;
+export function circuitBreaker<T extends (...args: any[]) => Promise<any>>(fn: T, options?: CircuitBreakerOptions): ((...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>) & { getState: () => 'CLOSED' | 'OPEN' | 'HALF_OPEN'; reset: () => void };
+export function batchAsync<K, V>(batchFn: (keys: K[]) => Promise<V[] | Map<K, V>>, options?: { wait?: number; maxBatchSize?: number }): (key: K) => Promise<V>;
 
 // Math, Number, Date
 export function add(a: number, b: number): number;
@@ -347,8 +410,10 @@ export function clamp(number: number, lower: number, upper?: number): number;
 export function inRange(number: number, start: number, end?: number): boolean;
 export function random(lower?: number | boolean, upper?: number, floating?: boolean): number;
 export function randomInt(min: number, max: number): number;
+export function formatCurrency(amount: number, currency?: string, locale?: string, options?: Intl.NumberFormatOptions): string;
 export function now(): number;
 export function formatDuration(ms: number): string;
+export function relativeTime(date: Date | number | string, baseDate?: Date | number | string, locale?: string): string;
 
 // Util & Seq
 export function attempt<T>(fn: (...args: any[]) => T, ...args: unknown[]): T | Error;
@@ -385,6 +450,9 @@ export function invariant(condition: unknown, message?: string | (() => string))
 export function assertNever(value: never, message?: string): never;
 export function parseQuery(input?: string): Record<string, string | string[]>;
 export function buildQuery(params?: Record<string, unknown>): string;
+export function createEmitter<Events extends Record<string, unknown[]> = Record<string, any[]>>(): Emitter<Events>;
+export function uuid(): string;
+export function coalesce<T = unknown>(...values: Array<T | (() => T) | null | undefined>): T | undefined;
 
 export function pipe<A>(value: A): A;
 export function pipe<A, B>(value: A, fn1: (a: A) => B): B;
@@ -405,6 +473,7 @@ export function chain<T>(value: T): {
   valueOf(): T;
   toJSON(): T;
 };
+export function createSignal<T>(initial: T): Signal<T>;
 
 import type * as FastToolkitModule from './index.js';
 export type FastToolkit = Omit<typeof FastToolkitModule, 'default'>;

@@ -1,3 +1,5 @@
+import { baseGet, isSafeKey } from './internal/helpers.ts';
+
 const HTML_ESCAPE: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const HTML_UNESCAPE: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" };
 const WORD_RE = /[A-Z]{2,}(?=[A-Z][a-z]+[0-9]*|\b)|[A-Z]?[a-z]+[0-9]*|[A-Z]+|[0-9]+/g;
@@ -8,6 +10,8 @@ const REGEXP_ESC_RE = /[\\^$.*+?()[\]{}|]/g;
 const SLUG_NON_ALNUM_RE = /[^a-z0-9]+/g;
 const HTML_TAG_RE = /<[^>]*>/g;
 const WHITESPACE_RE = /\s+/;
+const INTERPOLATE_RE = /\{\{\s*([^}]+?)\s*\}\}|\{([a-zA-Z0-9_.$[\]]+)\}/g;
+const ANSI_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g;
 
 export const words = (str = '', pattern?: RegExp): string[] => {
   const s = str == null ? '' : String(str);
@@ -141,4 +145,128 @@ export function formatBytes(bytes: number, decimals = 2): string {
   const i = Math.min(Math.floor(Math.log(abs) / Math.log(k)), units.length - 1);
   const val = parseFloat((abs / k ** i).toFixed(Math.max(0, decimals)));
   return `${sign}${val} ${units[i]}`;
+}
+
+/** Safely interpolates `{{path}}` or `{path}` placeholders from `data` without `eval` or `Function`. */
+export function interpolate(template = '', data: Record<string, unknown> = {}, fallback = ''): string {
+  return String(template ?? '').replace(INTERPOLATE_RE, (_m, doubleKey, singleKey) => {
+    const key = String(doubleKey ?? singleKey).trim();
+    const val = baseGet(data, key);
+    return val === undefined || val === null ? fallback : String(val);
+  });
+}
+
+export interface FuzzyMatchResult {
+  matched: boolean;
+  score: number;
+}
+
+/** Scores ordered character-proximity matches for instant command palettes and typeahead search. */
+export function fuzzyMatch(query = '', target = ''): FuzzyMatchResult {
+  const q = String(query ?? '').toLowerCase();
+  const t = String(target ?? '').toLowerCase();
+  if (!q) return { matched: true, score: 1 };
+  if (!t || q.length > t.length) return { matched: false, score: 0 };
+
+  let qi = 0;
+  let consecutive = 0;
+  let bonus = 0;
+  for (let ti = 0; ti < t.length && qi < q.length; ti++) {
+    if (t[ti] === q[qi]) {
+      consecutive++;
+      bonus += consecutive + (ti === 0 || /[\s_-]/.test(t[ti - 1]) ? 2 : 0);
+      qi++;
+    } else {
+      consecutive = 0;
+    }
+  }
+  if (qi !== q.length) return { matched: false, score: 0 };
+  const raw = bonus / (q.length * 3 + (t.length - q.length) * 0.25);
+  return { matched: true, score: Math.min(1, Number(raw.toFixed(2))) };
+}
+
+/** Removes ANSI terminal color and escape sequences from CLI output strings. */
+export const stripAnsi = (str = ''): string => String(str ?? '').replace(ANSI_RE, '');
+
+export interface CsvOptions {
+  delimiter?: string;
+  headers?: string[];
+}
+
+/** Serializes an array of objects into an RFC-4180 compliant CSV string. */
+export function toCsv(rows: ReadonlyArray<Record<string, unknown>>, { delimiter = ',', headers }: CsvOptions = {}): string {
+  if (!Array.isArray(rows) || !rows.length) return '';
+  const cols = headers?.length ? headers : Object.keys(rows[0] || {});
+  const esc = (val: unknown): string => {
+    const s = val == null ? '' : String(val);
+    return s.includes(delimiter) || s.includes('"') || s.includes('\n') || s.includes('\r')
+      ? `"${s.replace(/"/g, '""')}"`
+      : s;
+  };
+  const lines = [cols.map(esc).join(delimiter)];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i] || {};
+    lines.push(cols.map((c) => esc(row[c])).join(delimiter));
+  }
+  return lines.join('\n');
+}
+
+/** Parses RFC-4180 CSV text into an array of keyed record objects (with prototype-safe keys). */
+export function parseCsv(
+  csv = '',
+  { delimiter = ',', headers }: CsvOptions = {}
+): Array<Record<string, string>> {
+  const input = String(csv ?? '').trim();
+  if (!input) return [];
+
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    const next = input[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\r' && next === '\n') {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+      i++;
+    } else if (ch === '\n' || ch === '\r') {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  row.push(cell);
+  rows.push(row);
+
+  if (!rows.length) return [];
+  const cols = headers?.length ? headers : rows.shift()!;
+  return rows.map((vals) => {
+    const obj: Record<string, string> = {};
+    for (let i = 0; i < cols.length; i++) {
+      const k = cols[i];
+      if (isSafeKey(k)) obj[k] = vals[i] ?? '';
+    }
+    return obj;
+  });
 }

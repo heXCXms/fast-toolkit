@@ -35,3 +35,13 @@ export function random(lower: number | boolean = 0, upper = 1, floating?: boolea
 
 /** Guaranteed inclusive random integer between `min` and `max`. */
 export const randomInt = (min: number, max: number): number => random(Math.ceil(min), Math.floor(max), false);
+
+/** Formats numeric amounts into locale-aware currency strings via native `Intl.NumberFormat`. */
+export function formatCurrency(
+  amount: number,
+  currency = 'USD',
+  locale = 'en-US',
+  options: Intl.NumberFormatOptions = {}
+): string {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency, ...options }).format(amount);
+}

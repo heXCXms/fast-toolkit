@@ -317,3 +317,33 @@ export function size(collection: unknown): number {
   if (collection instanceof Map || collection instanceof Set) return collection.size;
   return Object.keys(collection as object).length;
 }
+
+/** Aggregates flat record arrays into a cross-tabulated matrix grouped by `rowKey` and `colKey`. */
+export function pivot<T, R = T[]>(
+  rows: readonly T[],
+  rowKey: Iteratee<T>,
+  colKey: Iteratee<T>,
+  reducer: (group: T[]) => R = ((g: T[]) => g) as any
+): Record<string, Record<string, R>> {
+  const getRow = toIteratee(rowKey);
+  const getCol = toIteratee(colKey);
+  const buckets: Record<string, Record<string, T[]>> = {};
+
+  for (const item of rows || []) {
+    const rk = String(getRow(item));
+    const ck = String(getCol(item));
+    if (rk === '__proto__' || rk === 'constructor' || rk === 'prototype') continue;
+    if (ck === '__proto__' || ck === 'constructor' || ck === 'prototype') continue;
+    const rowBucket = buckets[rk] || (buckets[rk] = {});
+    (rowBucket[ck] || (rowBucket[ck] = [])).push(item);
+  }
+
+  const out: Record<string, Record<string, R>> = {};
+  for (const [rk, cols] of Object.entries(buckets)) {
+    out[rk] = {};
+    for (const [ck, items] of Object.entries(cols)) {
+      out[rk][ck] = reducer(items);
+    }
+  }
+  return out;
+}

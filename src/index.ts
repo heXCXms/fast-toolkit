@@ -24,7 +24,7 @@ export * from './date.ts';
 export * from './util.ts';
 export * from './seq.ts';
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.1.0';
 
 const ft = {
   VERSION,

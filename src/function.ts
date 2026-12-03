@@ -245,3 +245,39 @@ export const spread = (fn: (...args: any[]) => any) =>
   };
 
 export const wrap = <T, R>(value: T, wrapper: (val: T, ...args: any[]) => R) => partial(wrapper, value);
+
+/** Enforces a sliding-window execution limit per `interval` ms, queuing calls cleanly as Promises. */
+export function rateLimit<T extends (...args: any[]) => any>(
+  fn: T,
+  { limit = 5, interval = 1000 }: { limit?: number; interval?: number } = {}
+): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>> {
+  const max = Math.max(1, Math.trunc(limit));
+  const timestamps: number[] = [];
+  const queue: Array<() => void> = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const drain = () => {
+    timer = null;
+    const now = Date.now();
+    while (timestamps.length && now - timestamps[0] >= interval) timestamps.shift();
+    while (queue.length && timestamps.length < max) {
+      timestamps.push(Date.now());
+      queue.shift()!();
+    }
+    if (queue.length && !timer) {
+      const wait = Math.max(1, interval - (Date.now() - timestamps[0]));
+      timer = setTimeout(drain, wait);
+    }
+  };
+
+  return function (this: unknown, ...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
+    return new Promise((resolve, reject) => {
+      queue.push(() => {
+        Promise.resolve()
+          .then(() => fn.apply(this, args))
+          .then(resolve, reject);
+      });
+      drain();
+    });
+  };
+}

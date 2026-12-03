@@ -1,4 +1,4 @@
-import { baseGet, baseIsEqual, baseSet, isObjectLike, isPlainObject, isSafeKey, toIteratee, toPath } from './internal/helpers.ts';
+import { baseCloneDeep, baseGet, baseIsEqual, baseSet, isObjectLike, isPlainObject, isSafeKey, toIteratee, toPath } from './internal/helpers.ts';
 import type { Iteratee, Path } from './internal/helpers.ts';
 
 export interface DiffResult {
@@ -426,4 +426,69 @@ export function freezeDeep<T>(obj: T): Readonly<T> {
   Object.freeze(obj);
   for (const k of Object.keys(obj)) freezeDeep(obj[k]);
   return obj;
+}
+
+/** Creates an updated immutable copy of nested objects or arrays via a clean draft callback. */
+export function produce<T>(base: T, recipe: (draft: T) => void | T): T {
+  const draft = baseCloneDeep(base);
+  const res = recipe(draft);
+  return res === undefined ? draft : (res as T);
+}
+
+const DEFAULT_SENSITIVE_RE = /^(password|pass|pwd|secret|token|apikey|api_key|authorization|auth|cookie|ssn|creditcard)$/i;
+
+/** Recursively masks sensitive fields inside nested objects and arrays before logging or export. */
+export function redact<T>(
+  value: T,
+  keys?: ReadonlyArray<string | RegExp> | ((key: string) => boolean),
+  placeholder = '[REDACTED]',
+  seen = new WeakSet<object>()
+): T {
+  if (!isObjectLike(value)) return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    return value.map((item) => redact(item, keys, placeholder, seen)) as unknown as T;
+  }
+  if (!isPlainObject(value)) return value;
+
+  const isSensitive = (k: string): boolean => {
+    if (!keys) return DEFAULT_SENSITIVE_RE.test(k);
+    if (typeof keys === 'function') return keys(k);
+    return keys.some((pattern) => (pattern instanceof RegExp ? pattern.test(k) : pattern.toLowerCase() === k.toLowerCase()));
+  };
+
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (!isSafeKey(k)) continue;
+    out[k] = isSensitive(k) && !isPlainObject(v) && !Array.isArray(v) ? placeholder : redact(v, keys, placeholder, seen);
+  }
+  return out as T;
+}
+
+/** Recursively sorts object keys alphabetically for deterministic JSON output and cache keys. */
+export function sortKeys<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => sortKeys(item)) as unknown as T;
+  if (!isPlainObject(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(value).sort()) {
+    if (isSafeKey(k)) out[k] = sortKeys(value[k]);
+  }
+  return out as T;
+}
+
+/** Immutably renames mapped object keys safely while blocking prototype-pollution properties. */
+export function renameKeys<T extends Record<string, unknown>>(
+  obj: T,
+  keyMap: Record<string, string>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!isObjectLike(obj)) return out;
+  for (const [k, v] of Object.entries(obj)) {
+    if (!isSafeKey(k)) continue;
+    const nextKey = Object.prototype.hasOwnProperty.call(keyMap, k) ? keyMap[k] : k;
+    if (isSafeKey(nextKey)) out[nextKey] = v;
+  }
+  return out;
 }

@@ -164,3 +164,77 @@ export function buildQuery(params: Record<string, unknown> = {}): string {
   }
   return sp.toString();
 }
+
+export interface Emitter<Events extends Record<string, unknown[]> = Record<string, any[]>> {
+  on<K extends keyof Events>(event: K, listener: (...args: Events[K]) => void): () => void;
+  once<K extends keyof Events>(event: K, listener: (...args: Events[K]) => void): () => void;
+  off<K extends keyof Events>(event: K, listener: (...args: Events[K]) => void): void;
+  emit<K extends keyof Events>(event: K, ...args: Events[K]): void;
+  clear(event?: keyof Events): void;
+}
+
+/** Minimal strongly typed publish-subscribe event emitter with clean unsubscribe handles. */
+export function createEmitter<Events extends Record<string, unknown[]> = Record<string, any[]>>(): Emitter<Events> {
+  const map = new Map<keyof Events, Set<(...args: any[]) => void>>();
+
+  const off = <K extends keyof Events>(event: K, listener: (...args: Events[K]) => void) => {
+    map.get(event)?.delete(listener);
+  };
+
+  const on = <K extends keyof Events>(event: K, listener: (...args: Events[K]) => void) => {
+    let set = map.get(event);
+    if (!set) {
+      set = new Set();
+      map.set(event, set);
+    }
+    set.add(listener);
+    return () => off(event, listener);
+  };
+
+  const once = <K extends keyof Events>(event: K, listener: (...args: Events[K]) => void) => {
+    const wrapper = (...args: Events[K]) => {
+      off(event, wrapper);
+      listener(...args);
+    };
+    return on(event, wrapper);
+  };
+
+  const emit = <K extends keyof Events>(event: K, ...args: Events[K]) => {
+    const set = map.get(event);
+    if (!set) return;
+    for (const fn of Array.from(set)) fn(...args);
+  };
+
+  const clear = (event?: keyof Events) => {
+    if (event === undefined) map.clear();
+    else map.delete(event);
+  };
+
+  return { on, once, off, emit, clear };
+}
+
+/** Generates a cryptographically strong RFC-4122 version-4 UUID string. */
+export function uuid(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') {
+    c.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i++) bytes[i] = (Math.random() * 256) | 0;
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0'));
+  return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10, 16).join('')}`;
+}
+
+/** Returns the first defined non-null, non-empty value (invoking lazy function fallbacks if encountered). */
+export function coalesce<T = unknown>(...values: Array<T | (() => T) | null | undefined>): T | undefined {
+  for (let i = 0; i < values.length; i++) {
+    const raw = values[i];
+    const val = typeof raw === 'function' ? (raw as () => T)() : raw;
+    if (val !== null && val !== undefined && (val as unknown) !== '') return val;
+  }
+  return undefined;
+}

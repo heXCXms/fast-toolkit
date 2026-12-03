@@ -125,3 +125,186 @@ export async function tryCatch<T>(
     return [err instanceof Error ? err : new Error(String(err)), undefined];
   }
 }
+
+export interface PollOptions {
+  interval?: number;
+  maxAttempts?: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+/** Repeatedly polls `fn` until `until(result)` is true, `maxAttempts`/`timeoutMs` expires, or `signal` aborts. */
+export async function poll<T>(
+  fn: (attempt: number) => Promise<T> | T,
+  until: (result: T) => boolean,
+  { interval = 250, maxAttempts = 20, timeoutMs, signal }: PollOptions = {}
+): Promise<T> {
+  const started = Date.now();
+  for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt++) {
+    if (signal?.aborted) throw new Error('Polling aborted');
+    if (timeoutMs !== undefined && Date.now() - started >= timeoutMs) {
+      throw new Error(`Polling timed out after ${timeoutMs}ms`);
+    }
+    const res = await fn(attempt);
+    if (until(res)) return res;
+    if (attempt < maxAttempts && interval > 0) await sleep(interval);
+  }
+  throw new Error(`Polling exceeded ${maxAttempts} attempts`);
+}
+
+/** Asynchronously filters an iterable using `predicate` while respecting a `concurrency` limit and preserving order. */
+export async function pFilter<T>(
+  items: Iterable<T>,
+  predicate: (item: T, index: number, array: T[]) => Promise<boolean> | boolean,
+  options: { concurrency?: number } = {}
+): Promise<T[]> {
+  const list = Array.from(items || []);
+  const flags = await pMap(list, async (item, i, arr) => Boolean(await predicate(item, i, arr)), options);
+  const out: T[] = [];
+  for (let i = 0; i < list.length; i++) if (flags[i]) out.push(list[i]);
+  return out;
+}
+
+export interface AsyncQueue {
+  add<T>(task: () => Promise<T> | T): Promise<T>;
+  pause(): void;
+  resume(): void;
+  readonly size: number;
+  readonly activeCount: number;
+}
+
+/** Creates an in-memory async task queue with concurrency control and pause/resume support. */
+export function createQueue({ concurrency = 2 }: { concurrency?: number } = {}): AsyncQueue {
+  const limit = Math.max(1, Math.trunc(concurrency));
+  const queue: Array<() => void> = [];
+  let active = 0;
+  let paused = false;
+
+  const next = () => {
+    while (!paused && active < limit && queue.length > 0) {
+      const run = queue.shift()!;
+      run();
+    }
+  };
+
+  return {
+    add<T>(task: () => Promise<T> | T): Promise<T> {
+      return new Promise<T>((resolve, reject) => {
+        queue.push(() => {
+          active++;
+          Promise.resolve()
+            .then(task)
+            .then(resolve, reject)
+            .finally(() => {
+              active--;
+              next();
+            });
+        });
+        next();
+      });
+    },
+    pause() {
+      paused = true;
+    },
+    resume() {
+      paused = false;
+      next();
+    },
+    get size() {
+      return queue.length;
+    },
+    get activeCount() {
+      return active;
+    },
+  };
+}
+
+export interface CircuitBreakerOptions {
+  failureThreshold?: number;
+  cooldownMs?: number;
+}
+
+/** Wraps an async function with a circuit breaker that opens after repeated failures and recovers after cooldown. */
+export function circuitBreaker<T extends (...args: any[]) => Promise<any>>(
+  fn: T,
+  { failureThreshold = 3, cooldownMs = 5000 }: CircuitBreakerOptions = {}
+): ((...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>) & {
+  getState: () => 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+  reset: () => void;
+} {
+  let failures = 0;
+  let state: 'CLOSED' | 'OPEN' | 'HALF_OPEN' = 'CLOSED';
+  let openedAt = 0;
+
+  const wrapped = async function (this: unknown, ...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
+    if (state === 'OPEN') {
+      if (Date.now() - openedAt >= cooldownMs) {
+        state = 'HALF_OPEN';
+      } else {
+        const err = new Error(`Circuit is OPEN (cooldown ${cooldownMs}ms)`);
+        err.name = 'CircuitOpenError';
+        throw err;
+      }
+    }
+    try {
+      const result = await fn.apply(this, args);
+      failures = 0;
+      state = 'CLOSED';
+      return result;
+    } catch (err) {
+      failures++;
+      if (failures >= failureThreshold || state === 'HALF_OPEN') {
+        state = 'OPEN';
+        openedAt = Date.now();
+      }
+      throw err;
+    }
+  };
+
+  wrapped.getState = () => (state === 'OPEN' && Date.now() - openedAt >= cooldownMs ? 'HALF_OPEN' : state);
+  wrapped.reset = () => {
+    failures = 0;
+    state = 'CLOSED';
+    openedAt = 0;
+  };
+  return wrapped;
+}
+
+/** Coalesces rapid single-item calls within `wait` ms into one batched call and distributes individual results. */
+export function batchAsync<K, V>(
+  batchFn: (keys: K[]) => Promise<V[] | Map<K, V>>,
+  { wait = 10, maxBatchSize = 50 }: { wait?: number; maxBatchSize?: number } = {}
+): (key: K) => Promise<V> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending: Array<{ key: K; resolve: (v: V) => void; reject: (e: unknown) => void }> = [];
+
+  const flush = async () => {
+    timer = null;
+    const batch = pending;
+    pending = [];
+    if (!batch.length) return;
+    try {
+      const res = await batchFn(batch.map((b) => b.key));
+      if (res instanceof Map) {
+        batch.forEach((b) => b.resolve(res.get(b.key) as V));
+      } else {
+        batch.forEach((b, idx) => b.resolve(res[idx]));
+      }
+    } catch (err) {
+      batch.forEach((b) => b.reject(err));
+    }
+  };
+
+  return (key: K): Promise<V> =>
+    new Promise<V>((resolve, reject) => {
+      pending.push({ key, resolve, reject });
+      if (pending.length >= maxBatchSize) {
+        if (timer) clearTimeout(timer);
+        void flush();
+      } else if (!timer) {
+        timer = setTimeout(() => {
+          void flush();
+        }, wait);
+      }
+    });
+}

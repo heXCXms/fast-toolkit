@@ -394,3 +394,34 @@ export function paginate<T>(arr: readonly T[], page = 1, pageSize = 10): Paginat
     hasPrev: current > 1,
   };
 }
+
+/** Generates overlapping sliding-window slices of `size` across `arr`. */
+export function windowed<T>(arr: readonly T[], size = 2, step = 1): T[][] {
+  if (!Array.isArray(arr) || size < 1 || step < 1 || arr.length < size) return [];
+  const w = Math.trunc(size);
+  const s = Math.trunc(step);
+  const out: T[][] = [];
+  for (let i = 0; i <= arr.length - w; i += s) {
+    out.push(arr.slice(i, i + w));
+  }
+  return out;
+}
+
+/** Performs O(log n) binary search on a sorted array, returning the matching index or `-1`. */
+export function binarySearch<T>(
+  sortedArr: readonly T[],
+  target: T,
+  compare: (a: T, b: T) => number = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+): number {
+  if (!Array.isArray(sortedArr) || !sortedArr.length) return -1;
+  let low = 0;
+  let high = sortedArr.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >>> 1;
+    const cmp = compare(sortedArr[mid], target);
+    if (cmp === 0) return mid;
+    if (cmp < 0) low = mid + 1;
+    else high = mid - 1;
+  }
+  return -1;
+}
