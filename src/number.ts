@@ -45,3 +45,12 @@ export function formatCurrency(
 ): string {
   return new Intl.NumberFormat(locale, { style: 'currency', currency, ...options }).format(amount);
 }
+
+/** Formats numbers into compact (`1.3M`), unit, percentage, or decimal strings via native `Intl.NumberFormat`. */
+export function formatNumber(
+  value: number,
+  locale = 'en-US',
+  options: Intl.NumberFormatOptions = {}
+): string {
+  return new Intl.NumberFormat(locale, options).format(value);
+}

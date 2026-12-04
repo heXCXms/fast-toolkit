@@ -270,3 +270,60 @@ export function parseCsv(
     return obj;
   });
 }
+
+/** Splits text into user-perceived grapheme clusters via native `Intl.Segmenter` (handles emojis & ZWJ sequences safely). */
+export function graphemes(str = '', locale = 'en'): string[] {
+  const s = str == null ? '' : String(str);
+  if (!s) return [];
+  const Seg = (Intl as { Segmenter?: new (loc: string, opts: { granularity: string }) => { segment: (text: string) => Iterable<{ segment: string }> } }).Segmenter;
+  if (typeof Seg === 'function') {
+    return Array.from(new Seg(locale, { granularity: 'grapheme' }).segment(s), (item) => item.segment);
+  }
+  return Array.from(s);
+}
+
+/** Extracts locale-aware words via native `Intl.Segmenter` (works accurately across Latin, CJK, and multi-script text). */
+export function segmentWords(str = '', locale = 'en'): string[] {
+  const s = str == null ? '' : String(str);
+  if (!s) return [];
+  const Seg = (Intl as { Segmenter?: new (loc: string, opts: { granularity: string }) => { segment: (text: string) => Iterable<{ segment: string; isWordLike?: boolean }> } }).Segmenter;
+  if (typeof Seg === 'function') {
+    const out: string[] = [];
+    for (const part of new Seg(locale, { granularity: 'word' }).segment(s)) {
+      if (part.isWordLike) out.push(part.segment);
+    }
+    return out;
+  }
+  return words(s);
+}
+
+/** Formats arrays into natural-language lists (`"Ada, Linus, and Grace"`) via native `Intl.ListFormat`. */
+export function formatList(
+  items: Iterable<unknown>,
+  {
+    locale = 'en-US',
+    style = 'long',
+    type = 'conjunction',
+  }: { locale?: string; style?: 'long' | 'short' | 'narrow'; type?: 'conjunction' | 'disjunction' | 'unit' } = {}
+): string {
+  const list = Array.from(items || [], (v) => String(v ?? '')).filter(Boolean);
+  if (!list.length) return '';
+  const LF = (Intl as { ListFormat?: new (loc: string, opts: { style: string; type: string }) => { format: (v: string[]) => string } }).ListFormat;
+  if (typeof LF === 'function') {
+    return new LF(locale, { style, type }).format(list);
+  }
+  return list.join(', ');
+}
+
+/** Formats count-sensitive singular/plural labels using `Intl.PluralRules`. */
+export function pluralize(
+  count: number,
+  singular: string,
+  plural?: string,
+  { includeCount = true, locale = 'en-US' }: { includeCount?: boolean; locale?: string } = {}
+): string {
+  const n = Number(count);
+  const category = typeof Intl.PluralRules === 'function' ? new Intl.PluralRules(locale).select(n) : n === 1 ? 'one' : 'other';
+  const word = category === 'one' ? singular : plural ?? (singular.endsWith('s') ? `${singular}es` : `${singular}s`);
+  return includeCount ? `${n} ${word}` : word;
+}

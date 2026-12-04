@@ -405,3 +405,269 @@ test('v1.1.0 Async & Concurrency utilities (poll, pFilter, createQueue, circuitB
   assert.deepEqual(rlRes, ['a', 'b', 'c']);
   assert.equal(Date.now() - t0 >= 15, true);
 });
+
+test('v1.2.0 Image, Base64, DataURL, Binary Headers & Codec utilities', async () => {
+  // Minimal valid 1x1 transparent PNG
+  const pngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  assert.equal(ft.detectImageFormat(pngB64), 'png');
+  assert.equal(ft.isImage(pngB64), true);
+  assert.equal(ft.isImage(pngB64, ['jpeg']), false);
+  assert.deepEqual(ft.getImageDimensions(pngB64), { format: 'png', width: 1, height: 1 });
+
+  // JPEG SOF0 header (width=320, height=240)
+  const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0xf0, 0x01, 0x40, 0x03]);
+  assert.equal(ft.detectImageFormat(jpegBytes), 'jpeg');
+  assert.deepEqual(ft.getImageDimensions(jpegBytes), { format: 'jpeg', width: 320, height: 240 });
+
+  // GIF89a header (width=16, height=32)
+  const gifBytes = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x10, 0x00, 0x20, 0x00]);
+  assert.equal(ft.detectImageFormat(gifBytes), 'gif');
+  assert.deepEqual(ft.getImageDimensions(gifBytes), { format: 'gif', width: 16, height: 32 });
+
+  // HEIC ftyp header
+  const heicBytes = new Uint8Array([
+    0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63,
+    0x00, 0x00, 0x00, 0x00, 0x6d, 0x69, 0x66, 0x31, 0x68, 0x65, 0x69, 0x63,
+  ]);
+  assert.equal(ft.detectImageFormat(heicBytes), 'heic');
+  assert.equal(ft.isHeic(heicBytes), true);
+  assert.equal(ft.isHeic(pngB64), false);
+
+  // SVG detection
+  assert.equal(ft.detectImageFormat('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), 'svg');
+
+  // Base64 / Base64Url / DataURL / Blob roundtrips
+  const b64Text = ft.toBase64('Hello fast-toolkit 🚀');
+  assert.equal(new TextDecoder().decode(ft.fromBase64(b64Text)), 'Hello fast-toolkit 🚀');
+
+  const b64Url = ft.base64UrlEncode('{"sub":"123","role":"admin"}');
+  assert.equal(b64Url.includes('='), false);
+  assert.equal(ft.base64UrlDecode(b64Url), '{"sub":"123","role":"admin"}');
+
+  const dataUrl = ft.toDataUrl(pngB64);
+  assert.equal(dataUrl.startsWith('data:image/png;base64,'), true);
+  const parsed = ft.parseDataUrl(dataUrl);
+  assert.equal(parsed.mimeType, 'image/png');
+  assert.equal(parsed.isBase64, true);
+
+  const blob = ft.base64ToBlob(pngB64);
+  assert.equal(blob.type, 'image/png');
+  const backDataUrl = await ft.imageToBase64(blob, true);
+  assert.equal(backDataUrl.startsWith('data:image/png;base64,'), true);
+
+  // HEIC without native codec or decoder throws UnsupportedCodecError clearly
+  await assert.rejects(() => ft.heicToJpg(heicBytes), (err) => err.name === 'UnsupportedCodecError');
+});
+
+test('v1.2.0 Crypto, JWT, URL validation, Cache, Stopwatch & singleFlight', async () => {
+  const hash = await ft.sha256('fast-toolkit');
+  assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.equal(hash, await ft.sha256('fast-toolkit'));
+
+  const header = ft.base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = ft.base64UrlEncode(JSON.stringify({ sub: 'u_1', exp: Math.floor(Date.now() / 1000) + 3600 }));
+  const jwt = ft.parseJwt(`${header}.${payload}.sig`);
+  assert.equal(jwt.header.alg, 'HS256');
+  assert.equal(jwt.payload.sub, 'u_1');
+  assert.equal(jwt.isExpired, false);
+  assert.equal(ft.parseJwt('invalid.token'), null);
+
+  assert.equal(ft.isValidUrl('https://fast-toolkit-docs.web.app/'), true);
+  assert.equal(ft.isValidUrl('javascript:alert(1)'), false);
+  assert.equal(ft.isValidUrl('not a url'), false);
+
+  const cache = ft.createCache({ ttl: 40, maxSize: 2 });
+  cache.set('a', 1);
+  cache.set('b', 2);
+  assert.equal(cache.get('a'), 1); // refreshes 'a'
+  cache.set('c', 3); // evicts 'b'
+  assert.equal(cache.get('b'), undefined);
+  assert.equal(cache.get('a'), 1);
+  await ft.sleep(45);
+  assert.equal(cache.get('a'), undefined);
+
+  const sw = ft.stopwatch();
+  await ft.sleep(15);
+  assert.equal(sw.elapsedMs() >= 10, true);
+  assert.equal(typeof sw.lap(), 'number');
+  sw.reset();
+
+  let execCount = 0;
+  const deduped = ft.singleFlight(async (key) => {
+    execCount++;
+    await ft.sleep(15);
+    return `res:${key}`;
+  });
+  const sfResults = await Promise.all([deduped('me'), deduped('me'), deduped('me')]);
+  assert.equal(execCount, 1);
+  assert.deepEqual(sfResults, ['res:me', 'res:me', 'res:me']);
+});
+
+test('v1.2.0 Modern Intl, Async, Set & Measurement utilities', async () => {
+  // Intl.Segmenter graphemes & words
+  assert.deepEqual(ft.graphemes('👨‍👩‍👧‍👦👍🏽ok'), ['👨‍👩‍👧‍👦', '👍🏽', 'o', 'k']);
+  assert.deepEqual(ft.segmentWords('Hello, fast-toolkit!'), ['Hello', 'fast', 'toolkit']);
+  assert.equal(ft.formatList(['Ada', 'Linus', 'Grace']), 'Ada, Linus, and Grace');
+  assert.equal(ft.pluralize(1, 'file'), '1 file');
+  assert.equal(ft.pluralize(5, 'file'), '5 files');
+  assert.equal(ft.formatNumber(1250000, 'en-US', { notation: 'compact' }), '1.3M');
+
+  // Set union
+  const unionSet = ft.setUnion(new Set([1, 2]), [2, 3], new Set([3, 4]));
+  assert.deepEqual(Array.from(unionSet), [1, 2, 3, 4]);
+
+  // withResolvers, withTimeoutSignal, pSettled, measureAsync
+  const def = ft.withResolvers();
+  setTimeout(() => def.resolve('done'), 10);
+  assert.equal(await def.promise, 'done');
+
+  const sig = ft.withTimeoutSignal(30);
+  assert.equal(sig.aborted, false);
+  await ft.sleep(45);
+  assert.equal(sig.aborted, true);
+
+  const settled = await ft.pSettled([1, 2, 3], async (n) => {
+    if (n === 2) throw new Error('skip-2');
+    return n * 10;
+  }, { concurrency: 2 });
+  assert.deepEqual(settled.fulfilled, [10, 30]);
+  assert.equal(settled.rejected.length, 1);
+
+  const timed = await ft.measureAsync(async () => {
+    await ft.sleep(10);
+    return 'ok';
+  });
+  assert.equal(timed.result, 'ok');
+  assert.equal(timed.durationMs >= 5, true);
+});
+
+test('v1.2.0 Crypto & CompressionStream utilities', async () => {
+  const sig = await ft.hmacSha256('webhook-body', 'top-secret', 'base64url');
+  assert.equal(await ft.verifyHmac('webhook-body', sig, 'top-secret', 'base64url'), true);
+  assert.equal(await ft.verifyHmac('tampered-body', sig, 'top-secret', 'base64url'), false);
+
+  const sealed = await ft.encryptText('secret-api-key', 'strong-pass');
+  assert.equal(sealed.startsWith('v1.'), true);
+  assert.equal(await ft.decryptText(sealed, 'strong-pass'), 'secret-api-key');
+
+  const h1 = await ft.hashObject({ b: 2, a: { y: 20, x: 10 } });
+  const h2 = await ft.hashObject({ a: { x: 10, y: 20 }, b: 2 });
+  assert.equal(h1, h2);
+  assert.match(ft.randomToken(16), /^[A-Za-z0-9_-]{16}$/);
+
+  const longText = 'fast-toolkit compression '.repeat(40);
+  const gzipped = await ft.compressText(longText, { format: 'gzip', output: 'base64' });
+  assert.equal(typeof gzipped, 'string');
+  assert.equal(gzipped.length < longText.length, true);
+  assert.equal(await ft.decompressText(gzipped, { format: 'gzip' }), longText);
+
+  const stream = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode('chunk-1 '));
+      c.enqueue(new TextEncoder().encode('chunk-2'));
+      c.close();
+    },
+  });
+  assert.equal(await ft.streamToText(stream), 'chunk-1 chunk-2');
+});
+
+test('v1.2.0 HTML Template Toast & Resilient API Client (cache, retry, dedupe, errorToast)', async () => {
+  // HTML template rendering with XSS protection
+  const html = ft.renderHtmlTemplate(
+    '<div class="toast"><strong>{{status}}</strong>: {{message}}<script>alert(1)</script></div>',
+    { status: 503, message: '<img src=x onerror=alert(1)>' }
+  );
+  assert.equal(html.includes('<script>'), false);
+  assert.equal(html.includes('&lt;img src=x onerror=alert(1)&gt;'), true);
+  assert.equal(html.includes('<strong>503</strong>'), true);
+
+  // Toast via htmlUrl mock fetch + SSR onRender inspection
+  let renderedEvent = null;
+  const mockTplFetch = async (url) =>
+    new Response(`<aside data-pos="{{pos}}"><h3>{{title}}</h3><p>{{message}}</p></aside>`, {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    });
+  const handle = await ft.showToast({
+    htmlUrl: '/templates/error-toast.html',
+    position: 'bottom-left',
+    data: { pos: 'bottom-left', title: 'Server Down', message: 'Retry in 5s' },
+    fetchImpl: mockTplFetch,
+    onRender: (info) => {
+      renderedEvent = info;
+    },
+  });
+  assert.equal(handle.position, 'bottom-left');
+  assert.equal(renderedEvent.html.includes('<h3>Server Down</h3>'), true);
+  handle.close();
+
+  // Resilient API Client: retry, TTL cache, dedupe, and automatic errorToast
+  let networkCalls = 0;
+  const mockApiFetch = async (url) => {
+    networkCalls++;
+    if (String(url).includes('/flaky') && networkCalls === 1) {
+      return new Response(JSON.stringify({ message: 'Temporary overload' }), {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (String(url).includes('/fail')) {
+      return new Response(JSON.stringify({ message: 'Invalid token' }), {
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    await ft.sleep(10);
+    return new Response(JSON.stringify({ ok: true, url }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+
+  let errorToastOutput = null;
+  const api = ft.createApiClient({
+    baseUrl: 'https://api.example.com',
+    cacheTtl: 5000,
+    retry: { attempts: 2, delay: 5 },
+    fetchImpl: mockApiFetch,
+    errorToast: {
+      position: 'bottom-right',
+      html: '<div class="err-card"><b>{{status}}</b> {{method}} {{url}} — {{message}} ({{customTag}})</div>',
+      data: { customTag: 'OPS' },
+      onRender: (info) => {
+        errorToastOutput = info;
+      },
+    },
+  });
+
+  // 1) Retries 503 once and succeeds
+  const flakyRes = await api.get('/flaky');
+  assert.equal(flakyRes.ok, true);
+  assert.equal(networkCalls, 2);
+
+  // 2) Second GET hits cache (no new fetch)
+  const cachedRes = await api.requestWithMeta('/flaky');
+  assert.equal(cachedRes.fromCache, true);
+  assert.equal(networkCalls, 2);
+
+  // 3) Concurrent GETs deduplicated to 1 network request
+  const [p1, p2, p3] = await Promise.all([api.get('/users'), api.get('/users'), api.get('/users')]);
+  assert.equal(p1.ok, true);
+  assert.equal(p2.ok, true);
+  assert.equal(p3.ok, true);
+  assert.equal(networkCalls, 3);
+
+  // 4) Error does NOT retry 401 and automatically renders errorToast with dynamic JSON data
+  await assert.rejects(() => api.get('/fail'), (err) => err instanceof ft.ApiError && err.status === 401);
+  assert.equal(errorToastOutput.position, 'bottom-right');
+  assert.equal(errorToastOutput.html.includes('<b>401</b> GET https://api.example.com/fail — Invalid token (OPS)'), true);
+  ft.clearToasts();
+
+  // Route matching & safe clipboard/broadcast in Node
+  const match = ft.matchUrlPattern('/users/:id/posts/:postId', '/users/42/posts/7');
+  assert.equal(match.matched, true);
+  assert.deepEqual(match.params, { id: '42', postId: '7' });
+  assert.equal(await ft.readClipboard(), null);
+});

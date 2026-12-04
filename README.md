@@ -4,7 +4,7 @@
 
   **High-performance, TypeScript-first, zero-dependency, tree-shakable JavaScript &amp; TypeScript utility library — compact, type-safe, and built for modern runtimes.**
 
-  [![npm version](https://img.shields.io/badge/npm-1.1.0-cb3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
+  [![npm version](https://img.shields.io/badge/npm-1.2.0-cb3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
   [![TypeScript](https://img.shields.io/badge/TypeScript-First--Class_Types-3178c6?logo=typescript&logoColor=white)](https://www.npmjs.com/package/fast-toolkit)
   [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-22c55e)](https://github.com/heXCXms/fast-toolkit)
   [![License: MIT](https://img.shields.io/badge/license-MIT-a3e635)](LICENSE)
@@ -18,13 +18,13 @@
 
 ## Why `fast-toolkit`?
 
-**`fast-toolkit`** delivers **338** clean, expressive TypeScript &amp; JavaScript utilities with **zero runtime dependencies**, **strict TypeScript types**, and real-world async, state, CSV, and formatting helpers out of the box:
+**`fast-toolkit`** delivers **390** clean, expressive TypeScript &amp; JavaScript utilities with **zero runtime dependencies**, **strict TypeScript types**, and real-world API client, HTML toast, image/HEIC, crypto, compression, CSV, and formatting helpers out of the box:
 
-- **TypeScript-First (No `@types/*` Needed):** Full `.d.ts` type definitions included—strict generics for `pick`, `omit`, `uniqBy`, `groupBy`, `partition`, `pipe`, `produce`, `createEmitter`, `createSignal`, type-narrowing `isDefined()`, assertion `invariant()`, and `assertNever()`.
+- **TypeScript-First (No `@types/*` Needed):** Full `.d.ts` type definitions included—strict generics for `pick`, `omit`, `uniqBy`, `groupBy`, `partition`, `pipe`, `produce`, `createEmitter`, `createSignal`, `createApiClient`, `showToast`, type-narrowing `isDefined()`, assertion `invariant()`, and `assertNever()`.
 - **High Performance:** Fast-path loops with precompiled RegExps and zero wrapper overhead—up to **4M+ ops/sec** on object/string helpers (`npm run bench`).
-- **Lightweight & Tree-Shakable:** Full bundle is **~19.52 KB gzipped** with **338** exports, and per-module ESM imports are **0.25–2.79 KB gzipped**.
-- **Zero Dependencies & Safe by Design:** 0 runtime dependencies, zero `eval`/`Function` usage, and built-in guards against `__proto__`, `constructor`, and `prototype` pollution.
-- **v1.1.0 Modern Powerups:** Added `poll`, `pFilter`, `createQueue`, `circuitBreaker`, `batchAsync`, `rateLimit`, `createEmitter`, `createSignal`, `produce`, `redact`, `sortKeys`, `renameKeys`, `windowed`, `binarySearch`, `pivot`, `interpolate`, `fuzzyMatch`, `stripAnsi`, `toCsv`, `parseCsv`, `relativeTime`, `formatCurrency`, `uuid`, and `coalesce`.
+- **Lightweight & Tree-Shakable:** Full ESM/UMD bundle is **~32.78 KB gzipped** with **390** exports, and individual subpath ESM imports (`fast-toolkit/array`, `fast-toolkit/web`, `fast-toolkit/crypto`, `fast-toolkit/stream`, `fast-toolkit/media`, etc.) start at **~0.39 KB gzipped**.
+- **Zero Dependencies & Safe by Design:** 0 runtime dependencies, zero `eval`/`Function` usage, XSS-escaped HTML templates, and built-in guards against `__proto__`, `constructor`, and `prototype` pollution.
+- **v1.2.0 Modern Web, API Client, Toast & Media Powerups:** Added `createApiClient`, `apiRequest`, `fetchJson`, `showToast`, `renderHtmlTemplate`, `dismissToast`, `clearToasts`, `detectImageFormat`, `getImageDimensions`, `imageToBase64`, `base64ToBlob`, `convertImage`, `heicToJpg`, `sha256`, `hmacSha256`, `verifyHmac`, `encryptText`, `decryptText`, `hashObject`, `randomToken`, `compressText`, `decompressText`, `graphemes`, `segmentWords`, `formatList`, `pluralize`, `formatNumber`, `setUnion`, `withTimeoutSignal`, `withResolvers`, `pSettled`, `measureAsync`, `createCache`, `stopwatch`, `singleFlight`, `parseJwt`, `isValidUrl`, `matchUrlPattern`, `copyText`, `readClipboard`, `createBroadcast`.
 
 ---
 
@@ -96,6 +96,34 @@ console.log(ft.fuzzyMatch('ftk', 'fast-toolkit'));       // { matched: true, sco
 ```
 
 ---
+
+## What's New in v1.2.0 (API Client, HTML Toasts, Crypto, Streams & Media)
+
+| Category | New Methods | Use Case |
+| --- | --- | --- |
+| **API Client & Resilience** | `createApiClient`, `apiRequest`, `fetchJson`, `ApiError` | Typed fetch wrapper with TTL/LRU cache, exponential retry, in-flight GET dedupe, abort timeout, and hooks |
+| **Dynamic HTML Toast** | `showToast`, `renderHtmlTemplate`, `dismissToast`, `clearToasts` | Inject JSON values into inline HTML or external `.html` templates (`htmlUrl`) and display toasts at any screen position—auto-triggered on API failure via `errorToast` |
+| **Image, Base64 & HEIC** | `detectImageFormat`, `isImage`, `isHeic`, `getImageDimensions`, `toBase64`, `fromBase64`, `base64UrlEncode`, `base64UrlDecode`, `toDataUrl`, `parseDataUrl`, `imageToBase64`, `base64ToBlob`, `convertImage`, `heicToJpg` | Magic-byte image sniffing, zero-dep header dimension parsing, Base64/DataURL/Blob codecs, canvas resizing/conversion, HEIC-to-JPG helper |
+| **Web Crypto & Security** | `sha256`, `hmacSha256`, `verifyHmac`, `encryptText`, `decryptText`, `hashObject`, `randomToken`, `parseJwt`, `isValidUrl` | Web Crypto SHA-256, HMAC signing/verification, AES-256-GCM + PBKDF2 encryption, deterministic object hashing, CSPRNG tokens |
+| **Streams & Compression** | `compressText`, `decompressText`, `streamToBytes`, `streamToText` | Native `CompressionStream`/`DecompressionStream` (`gzip`/`deflate`) and `ReadableStream` readers |
+| **Modern Intl & Async** | `graphemes`, `segmentWords`, `formatList`, `pluralize`, `formatNumber`, `setUnion`, `withTimeoutSignal`, `withResolvers`, `pSettled`, `measureAsync`, `createCache`, `stopwatch`, `singleFlight`, `matchUrlPattern`, `copyText`, `readClipboard`, `createBroadcast` | `Intl.Segmenter`, `Intl.ListFormat`, `Intl.PluralRules`, `Promise.withResolvers`, `AbortSignal.any`, `URLPattern`, Clipboard, BroadcastChannel |
+
+```ts
+import { createApiClient, showToast } from 'fast-toolkit/web';
+
+const api = createApiClient({
+  baseUrl: 'https://api.example.com',
+  cacheTtl: 30_000,
+  retry: { attempts: 3, delay: 250, backoff: 2 },
+  errorToast: {
+    position: 'bottom-right', // or 'top-right' | 'top-left' | 'top-center' | 'bottom-left' | 'bottom-center'
+    htmlUrl: '/templates/api-error.html', // or inline html string with {{status}}, {{message}}, {{url}}, {{method}}
+    duration: 5000,
+  },
+});
+
+const users = await api.get('/users'); // Retries transient 5xx, dedupes concurrent calls, caches response, and auto-shows HTML toast on failure!
+```
 
 ## What's New in v1.1.0 (24 New Developer Utilities)
 

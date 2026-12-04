@@ -308,3 +308,113 @@ export function batchAsync<K, V>(
       }
     });
 }
+
+/** Deduplicates concurrent in-flight async calls sharing the same key so work only executes once. */
+export function singleFlight<K, V>(fn: (key: K) => Promise<V>): (key: K) => Promise<V> {
+  const inFlight = new Map<K, Promise<V>>();
+  return (key: K): Promise<V> => {
+    const existing = inFlight.get(key);
+    if (existing) return existing;
+    const promise = Promise.resolve()
+      .then(() => fn(key))
+      .finally(() => {
+        inFlight.delete(key);
+      });
+    inFlight.set(key, promise);
+    return promise;
+  };
+}
+
+/** Creates an `AbortSignal` that aborts after `timeoutMs` and optionally composes with an external `AbortSignal`. */
+export function withTimeoutSignal(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal {
+  const timeoutSignal =
+    typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(Math.max(0, timeoutMs))
+      : (() => {
+          const ac = new AbortController();
+          setTimeout(() => ac.abort(new Error(`Timed out after ${timeoutMs}ms`)), Math.max(0, timeoutMs));
+          return ac.signal;
+        })();
+
+  if (!externalSignal) return timeoutSignal;
+  if (typeof (AbortSignal as { any?: (signals: AbortSignal[]) => AbortSignal }).any === 'function') {
+    return (AbortSignal as { any: (signals: AbortSignal[]) => AbortSignal }).any([externalSignal, timeoutSignal]);
+  }
+  const combined = new AbortController();
+  const forward = (src: AbortSignal) => {
+    if (!combined.signal.aborted) combined.abort(src.reason);
+  };
+  if (externalSignal.aborted) {
+    forward(externalSignal);
+  } else {
+    externalSignal.addEventListener('abort', () => forward(externalSignal), { once: true });
+    timeoutSignal.addEventListener('abort', () => forward(timeoutSignal), { once: true });
+  }
+  return combined.signal;
+}
+
+export interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T | PromiseLike<T>) => void;
+  reject: (reason?: unknown) => void;
+}
+
+/** Cross-runtime `Promise.withResolvers()` helper returning `{ promise, resolve, reject }`. */
+export function withResolvers<T = void>(): Deferred<T> {
+  const P = Promise as unknown as { withResolvers?: <U>() => Deferred<U> };
+  if (typeof P.withResolvers === 'function') return P.withResolvers<T>();
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+export interface SettledSummary<R> {
+  fulfilled: R[];
+  rejected: unknown[];
+  results: PromiseSettledResult<R>[];
+}
+
+/** Runs async `mapper` over `items` with bounded `concurrency` and returns fulfilled, rejected, and raw settled results. */
+export async function pSettled<T, R>(
+  items: Iterable<T>,
+  mapper: (item: T, index: number, array: T[]) => Promise<R> | R,
+  { concurrency = 5 }: { concurrency?: number } = {}
+): Promise<SettledSummary<R>> {
+  const list = Array.from(items || []);
+  const results = new Array<PromiseSettledResult<R>>(list.length);
+  const fulfilled: R[] = [];
+  const rejected: unknown[] = [];
+  const limit = Math.max(1, Math.min(Math.trunc(concurrency), list.length || 1));
+  let index = 0;
+
+  async function worker(): Promise<void> {
+    while (index < list.length) {
+      const current = index++;
+      try {
+        const value = await mapper(list[current], current, list);
+        results[current] = { status: 'fulfilled', value };
+      } catch (reason) {
+        results[current] = { status: 'rejected', reason };
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: limit }, worker));
+  for (let i = 0; i < results.length; i++) {
+    const r = results[i];
+    if (r.status === 'fulfilled') fulfilled.push(r.value);
+    else rejected.push(r.reason);
+  }
+  return { fulfilled, rejected, results };
+}
+
+/** Measures high-resolution execution duration (ms) of any sync or async function via `performance.now()`. */
+export async function measureAsync<T>(fn: () => Promise<T> | T): Promise<{ result: T; durationMs: number }> {
+  const start = performance.now();
+  const result = await fn();
+  return { result, durationMs: Number((performance.now() - start).toFixed(3)) };
+}

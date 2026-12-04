@@ -743,6 +743,22 @@ else high=mid-1;
 }
 return-1;
 }
+function setUnion(...iterables){
+const result=new Set();
+for(let i=0;i<iterables.length;i++){
+const itemSet=iterables[i];
+if(!itemSet)continue;
+const nativeUnion=(result).union;
+if(itemSet instanceof Set&&typeof nativeUnion==='function'){
+const merged=nativeUnion.call(result,itemSet);
+result.clear();
+for(const v of merged)result.add(v);
+}else{
+for(const v of itemSet)result.add(v);
+}
+}
+return result;
+}
 function entriesOf(collection){
 if(collection==null)return[];
 if(Array.isArray(collection)||typeof collection==='string'||isArrayLike(collection)){
@@ -1704,6 +1720,55 @@ if(isSafeKey(k))obj[k]=vals[i]??'';
 return obj;
 });
 }
+function graphemes(str='',locale='en'){
+const s=str==null?'':String(str);
+if(!s)return[];
+const Seg=(Intl).Segmenter;
+if(typeof Seg==='function'){
+return Array.from(new Seg(locale,{granularity:'grapheme'}).segment(s),(item)=>item.segment);
+}
+return Array.from(s);
+}
+function segmentWords(str='',locale='en'){
+const s=str==null?'':String(str);
+if(!s)return[];
+const Seg=(Intl).Segmenter;
+if(typeof Seg==='function'){
+const out=[];
+for(const part of new Seg(locale,{granularity:'word'}).segment(s)){
+if(part.isWordLike)out.push(part.segment);
+}
+return out;
+}
+return words(s);
+}
+function formatList(
+items,
+{
+locale='en-US',
+style='long',
+type='conjunction',
+}={}
+){
+const list=Array.from(items||[],(v)=>String(v??'')).filter(Boolean);
+if(!list.length)return'';
+const LF=(Intl).ListFormat;
+if(typeof LF==='function'){
+return new LF(locale,{style,type}).format(list);
+}
+return list.join(', ');
+}
+function pluralize(
+count,
+singular,
+plural,
+{includeCount=true,locale='en-US'}={}
+){
+const n=Number(count);
+const category=typeof Intl.PluralRules==='function'?new Intl.PluralRules(locale).select(n):n===1?'one':'other';
+const word=category==='one'?singular:plural??(singular.endsWith('s')?`${singular}es`:`${singular}s`);
+return includeCount?`${n} ${word}`:word;
+}
 function after(n,fn){
 let count=Math.trunc(n);
 return function(...args){
@@ -2174,6 +2239,91 @@ void flush();
 }
 });
 }
+function singleFlight(fn){
+const inFlight=new Map();
+return(key)=>{
+const existing=inFlight.get(key);
+if(existing)return existing;
+const promise=Promise.resolve()
+.then(()=>fn(key))
+.finally(()=>{
+inFlight.delete(key);
+});
+inFlight.set(key,promise);
+return promise;
+};
+}
+function withTimeoutSignal(timeoutMs,externalSignal){
+const timeoutSignal=
+typeof AbortSignal.timeout==='function'
+?AbortSignal.timeout(Math.max(0,timeoutMs))
+:(()=>{
+const ac=new AbortController();
+setTimeout(()=>ac.abort(new Error(`Timed out after ${timeoutMs}ms`)),Math.max(0,timeoutMs));
+return ac.signal;
+})();
+if(!externalSignal)return timeoutSignal;
+if(typeof(AbortSignal).any==='function'){
+return(AbortSignal).any([externalSignal,timeoutSignal]);
+}
+const combined=new AbortController();
+const forward=(src)=>{
+if(!combined.signal.aborted)combined.abort(src.reason);
+};
+if(externalSignal.aborted){
+forward(externalSignal);
+}else{
+externalSignal.addEventListener('abort',()=>forward(externalSignal),{once:true});
+timeoutSignal.addEventListener('abort',()=>forward(timeoutSignal),{once:true});
+}
+return combined.signal;
+}
+function withResolvers(){
+const P=Promise;
+if(typeof P.withResolvers==='function')return P.withResolvers();
+let resolve;
+let reject;
+const promise=new Promise((res,rej)=>{
+resolve=res;
+reject=rej;
+});
+return{promise,resolve,reject};
+}
+async function pSettled(
+items,
+mapper,
+{concurrency=5}={}
+){
+const list=Array.from(items||[]);
+const results=new Array(list.length);
+const fulfilled=[];
+const rejected=[];
+const limit=Math.max(1,Math.min(Math.trunc(concurrency),list.length||1));
+let index=0;
+async function worker(){
+while(index<list.length){
+const current=index++;
+try{
+const value=await mapper(list[current],current,list);
+results[current]={status:'fulfilled',value};
+}catch(reason){
+results[current]={status:'rejected',reason};
+}
+}
+}
+await Promise.all(Array.from({length:limit},worker));
+for(let i=0;i<results.length;i++){
+const r=results[i];
+if(r.status==='fulfilled')fulfilled.push(r.value);
+else rejected.push(r.reason);
+}
+return{fulfilled,rejected,results};
+}
+async function measureAsync(fn){
+const start=performance.now();
+const result=await fn();
+return{result,durationMs:Number((performance.now()-start).toFixed(3))};
+}
 const roundBy=(fn,n,precision=0)=>{
 const factor=10**Math.trunc(precision);
 return fn(n*factor)/factor;
@@ -2294,6 +2444,13 @@ locale='en-US',
 options={}
 ){
 return new Intl.NumberFormat(locale,{style:'currency',currency,...options}).format(amount);
+}
+function formatNumber(
+value,
+locale='en-US',
+options={}
+){
+return new Intl.NumberFormat(locale,options).format(value);
 }
 const now=()=>Date.now();
 function formatDuration(ms){
@@ -2520,6 +2677,112 @@ if(val!==null&&val!==undefined&&(val)!=='')return val;
 }
 return undefined;
 }
+async function sha256(input){
+const c=globalThis.crypto;
+if(!c?.subtle)throw new Error('Web Crypto subtle.digest is unavailable in this environment');
+const bytes=
+typeof input==='string'
+?new TextEncoder().encode(input)
+:input instanceof ArrayBuffer
+?new Uint8Array(input)
+:input;
+const ab=new ArrayBuffer(bytes.byteLength);
+new Uint8Array(ab).set(bytes);
+const hashBuffer=await c.subtle.digest('SHA-256',ab);
+return Array.from(new Uint8Array(hashBuffer),(b)=>b.toString(16).padStart(2,'0')).join('');
+}
+function parseJwt(token){
+const parts=String(token??'').split('.');
+if(parts.length!==3||!parts[0]||!parts[1])return null;
+try{
+const decodeB64Url=(s)=>{
+const norm=s.replace(/-/g,'+').replace(/_/g,'/');
+const pad=norm+'='.repeat((4-(norm.length%4))%4);
+const g=globalThis;
+const bytes=g.Buffer
+?g.Buffer.from(pad,'base64')
+:Uint8Array.from(atob(pad),(ch)=>ch.charCodeAt(0));
+return JSON.parse(new TextDecoder().decode(bytes));
+};
+const header=decodeB64Url(parts[0]);
+const payload=decodeB64Url(parts[1]);
+const isExpired=typeof payload?.exp==='number'?Date.now()>=payload.exp*1000:false;
+return{header,payload,signature:parts[2],isExpired};
+}catch{
+return null;
+}
+}
+function isValidUrl(input,protocols=['http:','https:']){
+if(typeof input!=='string'||!input.trim())return false;
+try{
+const url=new URL(input);
+return protocols.includes(url.protocol);
+}catch{
+return false;
+}
+}
+function createCache({
+ttl,
+maxSize=500,
+}={}){
+const store=new Map();
+const limit=Math.max(1,Math.trunc(maxSize));
+const isExpired=(entry)=>entry.exp!==null&&Date.now()>=entry.exp;
+return{
+get(key){
+const entry=store.get(key);
+if(!entry)return undefined;
+if(isExpired(entry)){
+store.delete(key);
+return undefined;
+}
+store.delete(key);
+store.set(key,entry);
+return entry.val;
+},
+set(key,val,customTtl=ttl){
+if(store.has(key))store.delete(key);
+else if(store.size>=limit){
+const oldest=store.keys().next().value;
+store.delete(oldest);
+}
+const exp=customTtl!=null?Date.now()+Math.max(0,customTtl):null;
+store.set(key,{val,exp});
+},
+has(key){
+const entry=store.get(key);
+if(!entry)return false;
+if(isExpired(entry)){
+store.delete(key);
+return false;
+}
+return true;
+},
+delete:(key)=>store.delete(key),
+clear:()=>store.clear(),
+get size(){
+for(const[k,v]of store)if(isExpired(v))store.delete(k);
+return store.size;
+},
+};
+}
+function stopwatch(){
+let start=performance.now();
+let lastLap=start;
+return{
+elapsedMs:()=>Number((performance.now()-start).toFixed(3)),
+lap(){
+const nowMs=performance.now();
+const delta=Number((nowMs-lastLap).toFixed(3));
+lastLap=nowMs;
+return delta;
+},
+reset(){
+start=performance.now();
+lastLap=start;
+},
+};
+}
 function pipe(value,...fns){
 let acc=value;
 for(let i=0;i<fns.length;i++)acc=fns[i](acc);
@@ -2562,7 +2825,1300 @@ listeners.delete(listener);
 },
 };
 }
-const VERSION='1.1.0';
-const ft={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,windowed,binarySearch,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,pivot,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,produce,redact,sortKeys,renameKeys,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,interpolate,fuzzyMatch,toCsv,parseCsv,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,stripAnsi,after,before,curry,curryRight,debounce,memoize,rateLimit,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,poll,pFilter,createQueue,circuitBreaker,batchAsync,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,formatCurrency,randomInt,formatDuration,relativeTime,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,createEmitter,uuid,coalesce,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,createSignal,thru};
-export { VERSION, clone, isEmpty, toArray, toNumber, toFinite, toInteger, toPlainObject, toString, safeJsonParse, castArray, cloneWith, cloneDeep, cloneDeepWith, conformsTo, eq, gt, gte, lt, lte, isArguments, isArray, isArrayBuffer, isArrayLikeObject, isBoolean, isDate, isElement, isEqual, isEqualWith, isError, isFinite, isFunction, isInteger, isMap, isMatch, isMatchWith, isNaN, isNative, isNil, isNull, isNumber, isObject, isRegExp, isSafeInteger, isSet, isString, isSymbol, isTypedArray, isUndefined, isWeakMap, isWeakSet, toLength, toSafeInteger, isDefined, isNonEmpty, isArrayLike, isLength, isPlainObject, isObjectLike, chunk, compact, difference, differenceBy, differenceWith, dropRight, dropWhile, dropRightWhile, findIndex, findLastIndex, fromPairs, intersection, intersectionBy, intersectionWith, pull, pullAt, remove, sortedIndex, sortedUniq, takeRight, takeWhile, takeRightWhile, uniqBy, uniqWith, unionBy, without, xor, xorBy, zip, zipObject, toggle, move, insertAt, removeAt, paginate, windowed, binarySearch, concat, drop, fill, head, first, flatten, flattenDeep, flattenDepth, indexOf, initial, join, last, lastIndexOf, nth, pullAll, reverse, slice, tail, take, uniq, union, unzip, forEach, forEachRight, map, filter, reject, find, findLast, every, some, reduce, reduceRight, countBy, groupBy, keyBy, groupMap, includes, invokeMap, orderBy, sortBy, partition, sample, shuffle, sampleSize, size, pivot, each, eachRight, indexBy, flatMap, flatMapDeep, flatMapDepth, assign, assignIn, defaults, defaultsDeep, toPairsIn, findKey, findLastKey, forIn, forOwn, functionsIn, has, hasIn, invert, invertBy, keysIn, mapKeys, mapValues, mergeWith, pick, pickBy, omit, omitBy, result, transform, unset, update, updateWith, diff, prune, flattenObject, unflattenObject, freezeDeep, produce, redact, sortKeys, renameKeys, extend, at, toPairs, entries, entriesIn, functions, get, keys, merge, set, setWith, values, valuesIn, pad, trim, trimStart, trimEnd, truncate, slugify, mask, truncateWords, formatBytes, interpolate, fuzzyMatch, toCsv, parseCsv, words, lowerFirst, upperFirst, capitalize, camelCase, kebabCase, snakeCase, lowerCase, upperCase, startCase, deburr, endsWith, startsWith, escape, unescape, escapeRegExp, padStart, padEnd, repeat, replace, split, toLower, toUpper, stripHtml, stripAnsi, after, before, curry, curryRight, debounce, memoize, rateLimit, ary, unary, bind, throttle, defer, delay, flip, negate, once, overArgs, partial, partialRight, rearg, rest, spread, wrap, timeout, retry, pMap, debounceAsync, throttleAsync, tryCatch, poll, pFilter, createQueue, circuitBreaker, batchAsync, sleep, sum, sumBy, max, maxBy, min, minBy, median, percent, add, subtract, multiply, divide, ceil, floor, round, mean, meanBy, clamp, inRange, random, formatCurrency, randomInt, formatDuration, relativeTime, now, attempt, cond, range, times, invariant, assertNever, parseQuery, buildQuery, createEmitter, uuid, coalesce, conforms, constant, defaultTo, flow, flowRight, identity, iteratee, matches, matchesProperty, method, methodOf, noop, nthArg, over, overEvery, overSome, property, propertyOf, rangeRight, stubArray, stubFalse, stubObject, stubString, stubTrue, uniqueId, toPath, pipe, tap, chain, createSignal, thru };
+const MIME_BY_FORMAT={
+png:'image/png',
+jpeg:'image/jpeg',
+webp:'image/webp',
+gif:'image/gif',
+avif:'image/avif',
+heic:'image/heic',
+svg:'image/svg+xml',
+bmp:'image/bmp',
+ico:'image/x-icon',
+};
+const FORMAT_BY_MIME={
+'image/png':'png',
+'image/jpeg':'jpeg',
+'image/jpg':'jpeg',
+'image/webp':'webp',
+'image/gif':'gif',
+'image/avif':'avif',
+'image/heic':'heic',
+'image/heif':'heic',
+'image/svg+xml':'svg',
+'image/bmp':'bmp',
+'image/x-icon':'ico',
+'image/vnd.microsoft.icon':'ico',
+};
+const HEIC_BRANDS=new Set(['heic','heix','hevc','hevx','mif1','msf1']);
+const AVIF_BRANDS=new Set(['avif','avis']);
+const DATA_URL_RE=/^data:([^;,]+)?((?:;[^;,=]+=[^;,]+)*)(;base64)?,([\s\S]*)$/i;
+const asciiAt=(bytes,offset,len)=>{
+if(bytes.length<offset+len)return'';
+let out='';
+for(let i=0;i<len;i++)out+=String.fromCharCode(bytes[offset+i]);
+return out;
+};
+const toBytes=(input)=>{
+if(input instanceof Uint8Array)return input;
+if(input instanceof ArrayBuffer)return new Uint8Array(input);
+if(typeof input==='string'){
+const trimmed=input.trim();
+if(trimmed.startsWith('<'))return new TextEncoder().encode(trimmed);
+return fromBase64(trimmed);
+}
+return new Uint8Array(0);
+};
+function toBase64(input){
+const bytes=
+typeof input==='string'
+?new TextEncoder().encode(input)
+:input instanceof ArrayBuffer
+?new Uint8Array(input)
+:input;
+const g=globalThis;
+if(g.Buffer)return g.Buffer.from(bytes).toString('base64');
+let bin='';
+const chunk=0x8000;
+for(let i=0;i<bytes.length;i+=chunk){
+bin+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+}
+return btoa(bin);
+}
+function fromBase64(base64){
+const raw=String(base64??'').trim();
+const commaIdx=raw.startsWith('data:')?raw.indexOf(','):-1;
+const clean=(commaIdx!==-1?raw.slice(commaIdx+1):raw).replace(/\s+/g,'');
+if(!clean)return new Uint8Array(0);
+const g=globalThis;
+if(g.Buffer){
+const buf=g.Buffer.from(clean,'base64');
+return new Uint8Array(buf.buffer,buf.byteOffset,buf.byteLength);
+}
+const bin=atob(clean);
+const out=new Uint8Array(bin.length);
+for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+return out;
+}
+function base64UrlEncode(input){
+return toBase64(input).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function base64UrlDecode(str){
+const norm=String(str??'').replace(/-/g,'+').replace(/_/g,'/');
+const padded=norm+'='.repeat((4-(norm.length%4))%4);
+return new TextDecoder().decode(fromBase64(padded));
+}
+function detectImageFormat(input){
+if(typeof input==='string'&&input.startsWith('data:')){
+const parsed=parseDataUrl(input);
+if(parsed){
+const fromBytes=detectImageFormat(parsed.bytes);
+if(fromBytes)return fromBytes;
+const mimeFmt=FORMAT_BY_MIME[parsed.mimeType.toLowerCase()];
+if(mimeFmt)return mimeFmt;
+}
+}
+let bytes;
+try{
+bytes=toBytes(input);
+}catch{
+return null;
+}
+if(bytes.length<2)return null;
+if(
+bytes.length>=8&&
+bytes[0]===0x89&&
+bytes[1]===0x50&&
+bytes[2]===0x4e&&
+bytes[3]===0x47&&
+bytes[4]===0x0d&&
+bytes[5]===0x0a&&
+bytes[6]===0x1a&&
+bytes[7]===0x0a
+){
+return'png';
+}
+if(bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return'jpeg';
+const sig6=asciiAt(bytes,0,6);
+if(sig6==='GIF87a'||sig6==='GIF89a')return'gif';
+if(asciiAt(bytes,0,4)==='RIFF'&&asciiAt(bytes,8,4)==='WEBP')return'webp';
+if(bytes[0]===0x42&&bytes[1]===0x4d)return'bmp';
+if(bytes.length>=4&&bytes[0]===0x00&&bytes[1]===0x00&&bytes[2]===0x01&&bytes[3]===0x00){
+return'ico';
+}
+if(bytes.length>=12&&asciiAt(bytes,4,4)==='ftyp'){
+const brand=asciiAt(bytes,8,4).toLowerCase();
+if(AVIF_BRANDS.has(brand))return'avif';
+if(HEIC_BRANDS.has(brand))return'heic';
+for(let off=16;off+4<=Math.min(bytes.length,64);off+=4){
+const compat=asciiAt(bytes,off,4).toLowerCase();
+if(AVIF_BRANDS.has(compat))return'avif';
+if(HEIC_BRANDS.has(compat))return'heic';
+}
+}
+const head=new TextDecoder().decode(bytes.subarray(0,256)).trimStart().toLowerCase();
+if(head.startsWith('<svg')||(head.startsWith('<?xml')&&head.includes('<svg')))return'svg';
+return null;
+}
+function isImage(input,allowedFormats){
+const fmt=detectImageFormat(input);
+if(!fmt)return false;
+return allowedFormats?.length?allowedFormats.includes(fmt):true;
+}
+const isHeic=(input)=>detectImageFormat(input)==='heic';
+function getImageDimensions(input){
+let bytes;
+try{
+bytes=toBytes(input);
+}catch{
+return null;
+}
+const format=detectImageFormat(bytes);
+if(!format)return null;
+const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+if(format==='png'&&bytes.length>=24){
+return{format,width:view.getUint32(16,false),height:view.getUint32(20,false)};
+}
+if(format==='gif'&&bytes.length>=10){
+return{format,width:view.getUint16(6,true),height:view.getUint16(8,true)};
+}
+if(format==='bmp'&&bytes.length>=26){
+return{format,width:view.getUint32(18,true),height:Math.abs(view.getInt32(22,true))};
+}
+if(format==='webp'&&bytes.length>=30){
+const chunk=asciiAt(bytes,12,4);
+if(chunk==='VP8X'&&bytes.length>=30){
+const w=1+(bytes[24]|(bytes[25]<<8)|(bytes[26]<<16));
+const h=1+(bytes[27]|(bytes[28]<<8)|(bytes[29]<<16));
+return{format,width:w,height:h};
+}
+if(chunk==='VP8L'&&bytes.length>=25){
+const b0=bytes[21],b1=bytes[22],b2=bytes[23],b3=bytes[24];
+const w=1+(((b1&0x3f)<<8)|b0);
+const h=1+(((b3&0x0f)<<10)|(b2<<2)|((b1&0xc0)>>6));
+return{format,width:w,height:h};
+}
+if(chunk==='VP8 '&&bytes.length>=30){
+return{format,width:view.getUint16(26,true)&0x3fff,height:view.getUint16(28,true)&0x3fff};
+}
+}
+if(format==='jpeg'){
+let i=2;
+while(i+8<bytes.length){
+if(bytes[i]!==0xff)break;
+const marker=bytes[i+1];
+if(marker===0xd9||marker===0xda)break;
+if(marker===0x01||(marker>=0xd0&&marker<=0xd8)){
+i+=2;
+continue;
+}
+const segLen=view.getUint16(i+2,false);
+if(marker>=0xc0&&marker<=0xcf&&marker!==0xc4&&marker!==0xc8&&marker!==0xcc){
+return{format,height:view.getUint16(i+5,false),width:view.getUint16(i+7,false)};
+}
+if(segLen<2)break;
+i+=2+segLen;
+}
+}
+return null;
+}
+function toDataUrl(input,mimeType){
+if(typeof input==='string'&&input.startsWith('data:'))return input;
+const bytes=
+typeof input==='string'
+?input.trim().startsWith('<')
+?new TextEncoder().encode(input.trim())
+:fromBase64(input)
+:input instanceof ArrayBuffer
+?new Uint8Array(input)
+:input;
+const detected=detectImageFormat(bytes);
+const mime=mimeType||(detected?MIME_BY_FORMAT[detected]:'application/octet-stream');
+return`data:${mime};base64,${toBase64(bytes)}`;
+}
+function parseDataUrl(dataUrl){
+const match=String(dataUrl??'').match(DATA_URL_RE);
+if(!match)return null;
+const mimeType=match[1]||'text/plain';
+const isBase64=Boolean(match[3]);
+const payload=match[4]||'';
+const bytes=isBase64?fromBase64(payload):new TextEncoder().encode(decodeURIComponent(payload));
+const text=new TextDecoder().decode(bytes);
+return{mimeType,isBase64,bytes,text};
+}
+async function imageToBase64(fileOrBlob,includePrefix=true){
+const buf=await fileOrBlob.arrayBuffer();
+const bytes=new Uint8Array(buf);
+if(!includePrefix)return toBase64(bytes);
+const detected=detectImageFormat(bytes);
+const mime=fileOrBlob.type||(detected?MIME_BY_FORMAT[detected]:'application/octet-stream');
+return`data:${mime};base64,${toBase64(bytes)}`;
+}
+function base64ToBlob(base64OrDataUrl,mimeType){
+let mime=mimeType;
+let bytes;
+if(String(base64OrDataUrl).startsWith('data:')){
+const parsed=parseDataUrl(base64OrDataUrl);
+if(!parsed)throw new Error('Invalid DataURL');
+bytes=parsed.bytes;
+mime=mime||parsed.mimeType;
+}else{
+bytes=fromBase64(base64OrDataUrl);
+}
+if(!mime){
+const fmt=detectImageFormat(bytes);
+mime=fmt?MIME_BY_FORMAT[fmt]:'application/octet-stream';
+}
+const ab=new ArrayBuffer(bytes.byteLength);
+new Uint8Array(ab).set(bytes);
+return new Blob([ab],{type:mime});
+}
+const normalizeMime=(fmt='image/jpeg')=>{
+if(fmt==='png'||fmt==='image/png')return'image/png';
+if(fmt==='webp'||fmt==='image/webp')return'image/webp';
+return'image/jpeg';
+};
+async function encodeBitmapToFormat(
+bitmap,
+{format='image/jpeg',quality=0.9,maxWidth,maxHeight,output='blob'}
+){
+let w=bitmap.width;
+let h=bitmap.height;
+if(maxWidth&&w>maxWidth){
+h=Math.round((h*maxWidth)/w);
+w=maxWidth;
+}
+if(maxHeight&&h>maxHeight){
+w=Math.round((w*maxHeight)/h);
+h=maxHeight;
+}
+const mime=normalizeMime(format);
+let outBlob;
+if(typeof OffscreenCanvas!=='undefined'){
+const canvas=new OffscreenCanvas(w,h);
+const ctx=canvas.getContext('2d');
+ctx.drawImage(bitmap,0,0,w,h);
+outBlob=await canvas.convertToBlob({type:mime,quality});
+}else if(typeof document!=='undefined'){
+const canvas=document.createElement('canvas');
+canvas.width=w;
+canvas.height=h;
+const ctx=canvas.getContext('2d');
+ctx.drawImage(bitmap,0,0,w,h);
+outBlob=await new Promise((resolve,reject)=>{
+canvas.toBlob((b)=>(b?resolve(b):reject(new Error('Canvas export failed'))),mime,quality);
+});
+}else{
+throw new Error('convertImage requires a browser Canvas or OffscreenCanvas environment');
+}
+if(output==='base64')return imageToBase64(outBlob,false);
+if(output==='dataUrl')return imageToBase64(outBlob,true);
+return outBlob;
+}
+async function convertImage(
+input,
+options={}
+){
+if(typeof createImageBitmap!=='function'){
+throw new Error('convertImage requires createImageBitmap in a browser runtime');
+}
+const blob=
+input instanceof Blob
+?input
+:typeof input==='string'
+?base64ToBlob(input)
+:base64ToBlob(toDataUrl(input));
+const bitmap=await createImageBitmap(blob);
+try{
+return await encodeBitmapToFormat(bitmap,options);
+}finally{
+bitmap.close?.();
+}
+}
+async function heicToJpg(
+input,
+options={}
+){
+const{decoder,quality=0.92,maxWidth,maxHeight,output='blob'}=options;
+const sourceBlob=
+input instanceof Blob
+?input
+:typeof input==='string'
+?base64ToBlob(input)
+:base64ToBlob(toDataUrl(input));
+if(decoder){
+const bytes=new Uint8Array(await sourceBlob.arrayBuffer());
+const decoded=await decoder(bytes);
+return convertImage(decoded,{format:'image/jpeg',quality,maxWidth,maxHeight,output});
+}
+try{
+return await convertImage(sourceBlob,{format:'image/jpeg',quality,maxWidth,maxHeight,output});
+}catch{
+const err=new Error(
+'HEIC decoding is not natively supported in this runtime. Pass an external `decoder` (e.g. libheif/heic2any) or run in Safari/iOS.'
+);
+err.name='UnsupportedCodecError';
+throw err;
+}
+}
+const CRYPTO_URL_ALPHABET='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+const cryptoEncodeBytes=(input)=>{
+const raw=
+typeof input==='string'
+?new TextEncoder().encode(input)
+:input instanceof ArrayBuffer
+?new Uint8Array(input)
+:input;
+const ab=new ArrayBuffer(raw.byteLength);
+const view=new Uint8Array(ab);
+view.set(raw);
+return view;
+};
+const cryptoToHex=(bytes)=>
+Array.from(bytes,(b)=>b.toString(16).padStart(2,'0')).join('');
+const cryptoFromHex=(hex)=>{
+const clean=hex.trim();
+if(clean.length%2!==0||/[^0-9a-fA-F]/.test(clean))return null;
+const ab=new ArrayBuffer(clean.length/2);
+const out=new Uint8Array(ab);
+for(let i=0;i<out.length;i++){
+out[i]=parseInt(clean.slice(i*2,i*2+2),16);
+}
+return out;
+};
+const cryptoToB64=(bytes)=>{
+const g=globalThis;
+if(g.Buffer)return g.Buffer.from(bytes).toString('base64');
+let bin='';
+for(let i=0;i<bytes.length;i+=0x8000){
+bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+}
+return btoa(bin);
+};
+const cryptoFromB64=(b64)=>{
+const norm=b64.replace(/-/g,'+').replace(/_/g,'/');
+const pad=norm+'='.repeat((4-(norm.length%4))%4);
+const g=globalThis;
+const raw=g.Buffer
+?g.Buffer.from(pad,'base64')
+:Uint8Array.from(atob(pad),(ch)=>ch.charCodeAt(0));
+const ab=new ArrayBuffer(raw.byteLength);
+const view=new Uint8Array(ab);
+view.set(raw);
+return view;
+};
+const cryptoToB64Url=(bytes)=>
+cryptoToB64(bytes).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const formatSigBytes=(bytes,encoding)=>{
+if(encoding==='base64')return cryptoToB64(bytes);
+if(encoding==='base64url')return cryptoToB64Url(bytes);
+return cryptoToHex(bytes);
+};
+const decodeSigBytes=(sig,encoding)=>{
+try{
+if(encoding==='hex')return cryptoFromHex(sig);
+return cryptoFromB64(sig);
+}catch{
+return null;
+}
+};
+function requireSubtle(){
+const c=globalThis.crypto;
+if(!c?.subtle)throw new Error('Web Crypto subtle API is unavailable in this environment');
+return c.subtle;
+}
+async function importHmacKey(secret,usage){
+return requireSubtle().importKey(
+'raw',
+cryptoEncodeBytes(secret),
+{name:'HMAC',hash:'SHA-256'},
+false,
+[usage]
+);
+}
+async function hmacSha256(
+data,
+secret,
+encoding='hex'
+){
+const key=await importHmacKey(secret,'sign');
+const sig=await requireSubtle().sign('HMAC',key,cryptoEncodeBytes(data));
+return formatSigBytes(new Uint8Array(sig),encoding);
+}
+async function verifyHmac(
+data,
+signature,
+secret,
+encoding='hex'
+){
+const sigBytes=decodeSigBytes(String(signature??''),encoding);
+if(!sigBytes)return false;
+const key=await importHmacKey(secret,'verify');
+return requireSubtle().verify('HMAC',key,sigBytes,cryptoEncodeBytes(data));
+}
+async function deriveAesGcmKey(password,salt,usage){
+const subtle=requireSubtle();
+const baseKey=await subtle.importKey('raw',cryptoEncodeBytes(password),'PBKDF2',false,['deriveKey']);
+return subtle.deriveKey(
+{name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},
+baseKey,
+{name:'AES-GCM',length:256},
+false,
+[usage]
+);
+}
+async function encryptText(plaintext,password){
+const c=globalThis.crypto;
+if(!c?.subtle||!c.getRandomValues)throw new Error('Web Crypto API is unavailable');
+const salt=new Uint8Array(new ArrayBuffer(16));
+const iv=new Uint8Array(new ArrayBuffer(12));
+c.getRandomValues(salt);
+c.getRandomValues(iv);
+const key=await deriveAesGcmKey(password,salt,'encrypt');
+const cipher=await c.subtle.encrypt({name:'AES-GCM',iv},key,cryptoEncodeBytes(plaintext));
+return`v1.${cryptoToB64Url(salt)}.${cryptoToB64Url(iv)}.${cryptoToB64Url(new Uint8Array(cipher))}`;
+}
+async function decryptText(token,password){
+const parts=String(token??'').split('.');
+if(parts.length!==4||parts[0]!=='v1'){
+throw new Error('Invalid encrypted token format');
+}
+const salt=cryptoFromB64(parts[1]);
+const iv=cryptoFromB64(parts[2]);
+const cipher=cryptoFromB64(parts[3]);
+const key=await deriveAesGcmKey(password,salt,'decrypt');
+const plain=await requireSubtle().decrypt({name:'AES-GCM',iv},key,cipher);
+return new TextDecoder().decode(plain);
+}
+function canonicalSerialize(value,seen=new WeakSet()){
+if(value===null)return'null';
+const t=typeof value;
+if(t==='string')return JSON.stringify(value);
+if(t==='number'||t==='boolean')return Object.is(value,-0)?'0':String(value);
+if(t==='undefined')return'"__undefined__"';
+if(t==='bigint')return`"${String(value)}n"`;
+if(value instanceof Date)return`"Date:${value.toISOString()}"`;
+if(value instanceof RegExp)return`"RegExp:${String(value)}"`;
+if(t==='object'){
+if(seen.has(value))return'"__circular__"';
+seen.add(value);
+if(Array.isArray(value)){
+return`[${value.map((item) => canonicalSerialize(item, seen)).join(',')}]`;
+}
+if(value instanceof Set){
+const items=Array.from(value,(v)=>canonicalSerialize(v,seen)).sort();
+return`Set[${items.join(',')}]`;
+}
+if(value instanceof Map){
+const entries=Array.from(value.entries())
+.map(([k,v])=>`${canonicalSerialize(k, seen)}:${canonicalSerialize(v, seen)}`)
+.sort();
+return`Map{${entries.join(',')}}`;
+}
+const keys=Object.keys(value).sort();
+const pairs=keys.map((k)=>`${JSON.stringify(k)}:${canonicalSerialize((value                           )[k], seen)}`);
+return`{${pairs.join(',')}}`;
+}
+return JSON.stringify(String(value));
+}
+async function hashObject(value){
+const canonical=canonicalSerialize(value);
+const hashBuffer=await requireSubtle().digest('SHA-256',cryptoEncodeBytes(canonical));
+return cryptoToHex(new Uint8Array(hashBuffer));
+}
+function randomToken(length=21,alphabet=CRYPTO_URL_ALPHABET){
+const len=Math.max(1,Math.trunc(length));
+const chars=alphabet||CRYPTO_URL_ALPHABET;
+const c=globalThis.crypto;
+if(!c?.getRandomValues){
+throw new Error('crypto.getRandomValues is unavailable in this environment');
+}
+const maxValid=256-(256%chars.length);
+const buf=new Uint8Array(len*2);
+let out='';
+while(out.length<len){
+c.getRandomValues(buf);
+for(let i=0;i<buf.length&&out.length<len;i++){
+if(buf[i]<maxValid)out+=chars[buf[i]%chars.length];
+}
+}
+return out;
+}
+const streamEncodeBytes=(input)=>{
+const raw=
+typeof input==='string'
+?new TextEncoder().encode(input)
+:input instanceof ArrayBuffer
+?new Uint8Array(input)
+:input;
+const ab=new ArrayBuffer(raw.byteLength);
+const view=new Uint8Array(ab);
+view.set(raw);
+return view;
+};
+const streamToB64=(bytes)=>{
+const g=globalThis;
+if(g.Buffer)return g.Buffer.from(bytes).toString('base64');
+let bin='';
+for(let i=0;i<bytes.length;i+=0x8000){
+bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+}
+return btoa(bin);
+};
+const streamFromB64=(b64)=>{
+const g=globalThis;
+const raw=g.Buffer
+?g.Buffer.from(b64,'base64')
+:Uint8Array.from(atob(b64),(ch)=>ch.charCodeAt(0));
+const ab=new ArrayBuffer(raw.byteLength);
+const view=new Uint8Array(ab);
+view.set(raw);
+return view;
+};
+async function streamToBytes(stream){
+const reader=stream.getReader();
+const chunks=[];
+let total=0;
+try{
+while(true){
+const{done,value}=await reader.read();
+if(done)break;
+if(value&&value.byteLength>0){
+chunks.push(value);
+total+=value.byteLength;
+}
+}
+}finally{
+reader.releaseLock();
+}
+const merged=new Uint8Array(total);
+let offset=0;
+for(let i=0;i<chunks.length;i++){
+merged.set(chunks[i],offset);
+offset+=chunks[i].byteLength;
+}
+return merged;
+}
+async function streamToText(stream){
+const reader=stream.getReader();
+const decoder=new TextDecoder();
+let out='';
+try{
+while(true){
+const{done,value}=await reader.read();
+if(done)break;
+if(typeof value==='string')out+=value;
+else if(value)out+=decoder.decode(value,{stream:true});
+}
+out+=decoder.decode();
+}finally{
+reader.releaseLock();
+}
+return out;
+}
+async function compressText(
+input,
+{format='gzip',output='base64'}={}
+){
+const CS=(globalThis).CompressionStream;
+if(typeof CS!=='function'){
+throw new Error('CompressionStream is unavailable in this runtime');
+}
+const bytes=streamEncodeBytes(input);
+const src=new ReadableStream({
+start(controller){
+controller.enqueue(bytes);
+controller.close();
+},
+});
+const compressed=await streamToBytes(src.pipeThrough(new CS(format)));
+return output==='bytes'?compressed:streamToB64(compressed);
+}
+async function decompressText(
+input,
+{format='gzip'}={}
+){
+const DS=(globalThis).DecompressionStream;
+if(typeof DS!=='function'){
+throw new Error('DecompressionStream is unavailable in this runtime');
+}
+const bytes=typeof input==='string'?streamFromB64(input):streamEncodeBytes(input);
+const src=new ReadableStream({
+start(controller){
+controller.enqueue(bytes);
+controller.close();
+},
+});
+return streamToText(src.pipeThrough(new DS(format)));
+}
+class ApiError extends Error{
+status;
+statusText;
+url;
+method;
+code;
+data;
+durationMs;
+causeError;
+constructor(
+message,
+info
+={}
+){
+super(message);
+this.name='ApiError';
+this.status=info.status??0;
+this.statusText=info.statusText??'';
+this.url=info.url??'';
+this.method=info.method??'GET';
+this.code=info.code??(info.status?`HTTP_${info.status}`:'NETWORK_ERROR');
+this.data=info.data;
+this.durationMs=info.durationMs??0;
+this.causeError=info.causeError;
+}
+}
+const WEB_HTML_ESC_MAP={
+'&':'&amp;',
+'<':'&lt;',
+'>':'&gt;',
+'"':'&quot;',
+"'":'&#39;',
+};
+const WEB_RAW_TPL_RE=/\{\{\{\s*([^}]+?)\s*\}\}\}/g;
+const WEB_ESC_TPL_RE=/\{\{\s*([^}]+?)\s*\}\}/g;
+const WEB_SCRIPT_TAG_RE=/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi;
+const WEB_DEFAULT_RETRY_STATUSES=new Set([408,425,429,500,502,503,504]);
+let WEB_TOAST_SEQ=0;
+const WEB_ACTIVE_TOASTS=new Map();
+const WEB_HTML_CACHE=new Map();
+const WEB_GLOBAL_INFLIGHT=new Map();
+const webEscapeHtml=(val)=>
+val.replace(/[&<>"']/g,(ch)=>WEB_HTML_ESC_MAP[ch]??ch);
+const webFormatTemplateVal=(val)=>{
+if(val==null)return'';
+if(typeof val==='object'){
+try{
+return JSON.stringify(val);
+}catch{
+return String(val);
+}
+}
+return String(val);
+};
+function renderHtmlTemplate(
+template,
+data={},
+{escapeValues=true,fallback=''}={}
+){
+const safeTpl=String(template??'').replace(WEB_SCRIPT_TAG_RE,'');
+const resolveVal=(path,raw)=>{
+const val=baseGet(data,path.trim(),undefined);
+if(val===undefined||val===null)return fallback;
+const str=webFormatTemplateVal(val);
+return!raw&&escapeValues?webEscapeHtml(str):str;
+};
+return safeTpl
+.replace(WEB_RAW_TPL_RE,(_,path)=>resolveVal(path,true))
+.replace(WEB_ESC_TPL_RE,(_,path)=>resolveVal(path,false));
+}
+function getToastPositionStyles(pos){
+if(typeof pos!=='string'){
+const css=[
+'position:fixed',
+'display:flex',
+'flex-direction:column',
+'gap:10px',
+'pointer-events:none',
+pos.top?`top:${pos.top}`:'',
+pos.right?`right:${pos.right}`:'',
+pos.bottom?`bottom:${pos.bottom}`:'',
+pos.left?`left:${pos.left}`:'',
+pos.transform?`transform:${pos.transform}`:'',
+]
+.filter(Boolean)
+.join(';');
+return{key:`custom:${css}`,cssText:css};
+}
+const map={
+'top-right':'position:fixed;top:16px;right:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none;',
+'top-left':'position:fixed;top:16px;left:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;pointer-events:none;',
+'top-center':'position:fixed;top:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none;',
+'bottom-right':'position:fixed;bottom:16px;right:16px;display:flex;flex-direction:column-reverse;gap:10px;align-items:flex-end;pointer-events:none;',
+'bottom-left':'position:fixed;bottom:16px;left:16px;display:flex;flex-direction:column-reverse;gap:10px;align-items:flex-start;pointer-events:none;',
+'bottom-center':'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column-reverse;gap:10px;align-items:center;pointer-events:none;',
+};
+return{key:pos,cssText:map[pos]||map['top-right']};
+}
+function buildDefaultToastHtml(options,data){
+const type=options.type??'info';
+const accents={
+error:{border:'#ef4444',badge:'#991b1b',label:'ERROR'},
+success:{border:'#22c55e',badge:'#166534',label:'OK'},
+warning:{border:'#f59e0b',badge:'#92400e',label:'WARN'},
+info:{border:'#3b82f6',badge:'#1e40af',label:'INFO'},
+};
+const a=accents[type]||accents.info;
+const title=webEscapeHtml(String(options.title??data.title??a.label));
+const msg=webEscapeHtml(String(options.message??data.message??''));
+const statusTag=data.status?`<span style="font-size:11px;opacity:.85;margin-left:6px;">#${webEscapeHtml(String(data.status))}</span>`:'';
+const closeBtn=
+options.closable!==false
+?`<button type="button" data-ft-toast-close aria-label="Close" style="background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:16px;line-height:1;padding:0 0 0 10px;">&times;</button>`
+:'';
+return`<div style="min-width:260px;max-width:420px;background:#0f172a;color:#f8fafc;border:1px solid ${a.border};border-left:4px solid ${a.border};border-radius:8px;padding:12px 14px;box-shadow:0 10px 25px rgba(0,0,0,.35);font-family:system-ui,-apple-system,sans-serif;font-size:13px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:auto;"><div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;font-weight:700;margin-bottom:4px;"><span style="background:${a.badge};color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:8px;">${a.label}</span><span>${title}</span>${statusTag}</div>${msg ? `<div style="color:#cbd5e1;word-break:break-word;line-height:1.4;">${msg}</div>` : ''}</div>${closeBtn}</div>`;
+}
+function dismissToast(id){
+const entry=WEB_ACTIVE_TOASTS.get(id);
+if(!entry)return false;
+WEB_ACTIVE_TOASTS.delete(id);
+if(entry.timer)clearTimeout(entry.timer);
+if(entry.el&&typeof entry.el.remove==='function'){
+const container=entry.el.parentNode;
+entry.el.remove();
+if(container&&container.childNodes&&container.childNodes.length===0&&typeof container.remove==='function'){
+container.remove();
+}
+}
+if(entry.onClose)entry.onClose(id);
+return true;
+}
+function clearToasts(position){
+let cleared=0;
+for(const[id,entry]of Array.from(WEB_ACTIVE_TOASTS.entries())){
+if(position&&entry.el?.parentNode?.getAttribute?.('data-ft-toast-pos')!==position)continue;
+if(dismissToast(id))cleared++;
+}
+return cleared;
+}
+async function showToast(options={}){
+const id=`ft-toast-${++WEB_TOAST_SEQ}`;
+const data=options.data??{};
+const position=options.position??'top-right';
+const posMeta=getToastPositionStyles(position);
+const duration=options.duration??4500;
+const doFetch=options.fetchImpl??globalThis.fetch;
+let templateHtml=options.html;
+if(!templateHtml&&options.htmlUrl){
+const cached=WEB_HTML_CACHE.get(options.htmlUrl);
+if(cached!==undefined){
+templateHtml=cached;
+}else if(typeof doFetch==='function'){
+const res=await doFetch(options.htmlUrl);
+if(!res.ok)throw new Error(`Failed to load toast HTML template from ${options.htmlUrl} (${res.status})`);
+templateHtml=await res.text();
+WEB_HTML_CACHE.set(options.htmlUrl,templateHtml);
+}
+}
+const renderedHtml=templateHtml
+?renderHtmlTemplate(templateHtml,data,{escapeValues:options.escapeValues??true})
+:buildDefaultToastHtml(options,data);
+const gDoc=(globalThis).document;
+if(gDoc&&gDoc.body){
+let container=gDoc.querySelector?.(`[data-ft-toast-pos="${posMeta.key}"]`);
+if(!container){
+container=gDoc.createElement('div');
+container.setAttribute('data-ft-toast-pos',posMeta.key);
+container.style.cssText=`${posMeta.cssText}z-index:${options.zIndex ?? 99999};`;
+gDoc.body.appendChild(container);
+}
+const maxVis=Math.max(1,options.maxVisible??5);
+while(container.childNodes.length>=maxVis&&container.firstChild){
+const oldestId=container.firstChild.getAttribute?.('data-ft-toast-id');
+if(oldestId)dismissToast(oldestId);
+else container.firstChild.remove();
+}
+const wrapper=gDoc.createElement('div');
+wrapper.setAttribute('data-ft-toast-id',id);
+if(options.className)wrapper.className=options.className;
+wrapper.style.pointerEvents='auto';
+wrapper.innerHTML=renderedHtml;
+const closeNodes=wrapper.querySelectorAll?.('[data-ft-toast-close]')??[];
+for(let i=0;i<closeNodes.length;i++){
+closeNodes[i].addEventListener?.('click',()=>dismissToast(id));
+}
+container.appendChild(wrapper);
+const timer=duration>0?setTimeout(()=>dismissToast(id),duration):undefined;
+WEB_ACTIVE_TOASTS.set(id,{el:wrapper,timer,onClose:options.onClose});
+}else{
+WEB_ACTIVE_TOASTS.set(id,{onClose:options.onClose});
+}
+if(options.onRender){
+options.onRender({id,html:renderedHtml,position:posMeta.key,data});
+}
+return{
+id,
+html:renderedHtml,
+position:posMeta.key,
+close:()=>{
+dismissToast(id);
+},
+};
+}
+function buildRequestUrl(rawUrl,baseUrl,params){
+const combined=
+baseUrl&&!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(rawUrl)
+?`${baseUrl.replace(/\/+$/, '')}/${rawUrl.replace(/^\/+/, '')}`
+:rawUrl;
+if(!params||!Object.keys(params).length)return combined;
+const sp=new URLSearchParams();
+for(const[k,v]of Object.entries(params)){
+if(v===undefined||v===null)continue;
+if(Array.isArray(v)){
+for(const item of v)if(item!=null)sp.append(k,String(item));
+}else{
+sp.append(k,String(v));
+}
+}
+const qs=sp.toString();
+if(!qs)return combined;
+return`${combined}${combined.includes('?') ? '&' : '?'}${qs}`;
+}
+function headersToObject(headers){
+const out={};
+headers.forEach((v,k)=>{
+out[k.toLowerCase()]=v;
+});
+return out;
+}
+async function parseApiResponseBody(res,responseType){
+if(responseType==='raw')return res;
+if(res.status===204||res.status===205)return undefined;
+if(responseType==='bytes')return new Uint8Array(await res.arrayBuffer());
+if(responseType==='blob')return res.blob();
+if(responseType==='text')return res.text();
+const text=await res.text();
+if(!text)return undefined;
+const ct=res.headers.get('content-type')||'';
+if(responseType==='json'||ct.includes('application/json')||ct.includes('+json')){
+try{
+return JSON.parse(text);
+}catch(err){
+if(responseType==='json')throw err;
+}
+}
+try{
+return JSON.parse(text);
+}catch{
+return text;
+}
+}
+async function triggerErrorToast(err,cfg){
+const opt=typeof cfg==='object'?cfg:{};
+if(opt.when&&!opt.when(err))return;
+const mapped=opt.mapError?opt.mapError(err):{};
+const data={
+status:err.status,
+statusText:err.statusText,
+message:err.message,
+code:err.code,
+url:err.url,
+method:err.method,
+durationMs:err.durationMs,
+timestamp:new Date().toISOString(),
+response:err.data,
+...(opt.data??{}),
+...mapped,
+};
+const html=typeof opt.html==='function'?opt.html(err):opt.html;
+await showToast({
+...opt,
+type:opt.type??'error',
+title:opt.title??(err.status?`API Error (${err.status})`:'Request Failed'),
+message:opt.message??err.message,
+html,
+data,
+});
+}
+function normalizeRetryPolicy(retryOpt){
+if(retryOpt===undefined||retryOpt===0||retryOpt===1)return null;
+if(typeof retryOpt==='number')return{attempts:retryOpt};
+if((retryOpt.attempts??1)<=1&&!retryOpt.retryWhen)return null;
+return retryOpt;
+}
+function resolveCacheConfig(
+cacheOpt,
+method,
+url
+){
+if(!cacheOpt)return null;
+const upperMethod=method.toUpperCase();
+if(typeof cacheOpt==='boolean'){
+if(upperMethod!=='GET'&&upperMethod!=='HEAD')return null;
+return{store:createCache({maxSize:200}),key:`${upperMethod}:${url}`};
+}
+if('get'in cacheOpt&&typeof cacheOpt.get==='function'&&'set'in cacheOpt){
+if(upperMethod!=='GET'&&upperMethod!=='HEAD')return null;
+return{store:cacheOpt,key:`${upperMethod}:${url}`};
+}
+const cfg=cacheOpt;
+if(cfg.enabled===false)return null;
+const allowed=(cfg.methods??['GET','HEAD']).map((m)=>m.toUpperCase());
+if(!allowed.includes(upperMethod))return null;
+const store=cfg.store??createCache({ttl:cfg.ttl,maxSize:cfg.maxSize??200});
+return{store,key:cfg.key??`${upperMethod}:${url}`,ttl:cfg.ttl};
+}
+function executeApiRequest(
+url,
+options={},
+inflightMap=WEB_GLOBAL_INFLIGHT
+){
+const method=(options.method??'GET').toUpperCase();
+const fullUrl=buildRequestUrl(url,options.baseUrl,options.params);
+const startedAt=performance.now();
+const doFetch=options.fetchImpl??globalThis.fetch;
+if(typeof doFetch!=='function'){
+return Promise.reject(
+new ApiError('Fetch API is unavailable in this environment',{url:fullUrl,method,code:'NO_FETCH'})
+);
+}
+const cacheCfg=resolveCacheConfig(options.cache,method,fullUrl);
+if(cacheCfg){
+const cached=cacheCfg.store.get(cacheCfg.key);
+if(cached){
+const hit={...cached,fromCache:true,durationMs:0};
+if(options.onResponse){
+options.onResponse({
+url:fullUrl,
+response:new Response(null,{status:hit.status,statusText:hit.statusText}),
+data:hit.data,
+fromCache:true,
+durationMs:0,
+});
+}
+return Promise.resolve(hit);
+}
+}
+const useDedupe=options.dedupe??(method==='GET'||method==='HEAD');
+const dedupeKey=`${method}:${fullUrl}`;
+if(useDedupe&&inflightMap.has(dedupeKey)){
+return inflightMap.get(dedupeKey);
+}
+const runPromise=(async()=>{
+try{
+const resolvedHeaders=
+typeof options.headers==='function'?await options.headers():{...(options.headers??{})};
+let bodyPayload;
+if(options.body!==undefined&&options.body!==null){
+if(isPlainObject(options.body)||Array.isArray(options.body)){
+bodyPayload=JSON.stringify(options.body);
+const hasContentType=Object.keys(resolvedHeaders).some((k)=>k.toLowerCase()==='content-type');
+if(!hasContentType)resolvedHeaders['Content-Type']='application/json';
+}else{
+bodyPayload=options.body;
+}
+}
+const init={
+method,
+headers:resolvedHeaders,
+body:method==='GET'||method==='HEAD'?undefined:bodyPayload,
+credentials:options.credentials,
+mode:options.mode,
+};
+if(options.onRequest)await options.onRequest({url:fullUrl,init});
+const runOnce=async()=>{
+const timeoutMs=options.timeoutMs??15000;
+const signal=timeoutMs>0?withTimeoutSignal(timeoutMs,options.signal):options.signal;
+let res;
+try{
+res=await doFetch(fullUrl,{...init,signal});
+}catch(err){
+const isTimeout=
+(err instanceof Error&&(err.name==='TimeoutError'||err.name==='AbortError'))||
+Boolean(options.signal?.aborted);
+throw new ApiError(err instanceof Error?err.message:String(err),{
+url:fullUrl,
+method,
+code:isTimeout?'TIMEOUT_OR_ABORT':'NETWORK_ERROR',
+durationMs:Number((performance.now()-startedAt).toFixed(2)),
+causeError:err,
+});
+}
+const parsedData=await parseApiResponseBody(res,options.responseType);
+const durationMs=Number((performance.now()-startedAt).toFixed(2));
+if(!res.ok){
+const msgFromBody=
+isPlainObject(parsedData)&&typeof parsedData.message==='string'
+?parsedData.message
+:typeof parsedData==='string'&&parsedData
+?parsedData
+:`Request failed with status ${res.status}${res.statusText ? `${res.statusText}` : ''}`;
+throw new ApiError(msgFromBody,{
+status:res.status,
+statusText:res.statusText,
+url:fullUrl,
+method,
+data:parsedData,
+durationMs,
+});
+}
+const wrapped={
+data:parsedData,
+status:res.status,
+statusText:res.statusText,
+headers:headersToObject(res.headers),
+url:res.url||fullUrl,
+fromCache:false,
+durationMs,
+};
+if(options.onResponse){
+options.onResponse({url:fullUrl,response:res,data:parsedData,fromCache:false,durationMs});
+}
+return wrapped;
+};
+const retryPolicy=normalizeRetryPolicy(options.retry);
+const shouldRetryAttempt=(err,attempt)=>{
+if(!retryPolicy)return false;
+if(retryPolicy.retryWhen)return retryPolicy.retryWhen(err,attempt);
+if(err instanceof ApiError){
+if(err.code==='NETWORK_ERROR')return true;
+const retryStatuses=new Set(retryPolicy.retryOnStatuses??Array.from(WEB_DEFAULT_RETRY_STATUSES));
+return retryStatuses.has(err.status);
+}
+return true;
+};
+let response;
+if(!retryPolicy){
+response=await runOnce();
+}else{
+const maxAttempts=Math.max(1,retryPolicy.attempts??3);
+const baseDelay=retryPolicy.delay??250;
+const backoff=retryPolicy.backoff??2;
+let lastErr;
+let resolvedResp;
+for(let attempt=1;attempt<=maxAttempts;attempt++){
+try{
+resolvedResp=await runOnce();
+break;
+}catch(err){
+lastErr=err;
+if(attempt>=maxAttempts||!shouldRetryAttempt(err,attempt))throw err;
+const waitMs=baseDelay*backoff**(attempt-1);
+if(retryPolicy.onRetry)retryPolicy.onRetry(err,attempt,waitMs);
+if(waitMs>0)await new Promise((r)=>setTimeout(r,waitMs));
+}
+}
+if(resolvedResp===undefined)throw lastErr;
+response=resolvedResp;
+}
+if(cacheCfg){
+cacheCfg.store.set(cacheCfg.key,response,cacheCfg.ttl);
+}
+return response;
+}catch(err){
+const apiErr=
+err instanceof ApiError
+?err
+:new ApiError(err instanceof Error?err.message:String(err),{url:fullUrl,method,causeError:err});
+if(options.onError)await options.onError(apiErr);
+if(options.errorToast)await triggerErrorToast(apiErr,options.errorToast);
+throw apiErr;
+}finally{
+if(useDedupe)inflightMap.delete(dedupeKey);
+}
+})();
+if(useDedupe)inflightMap.set(dedupeKey,runPromise);
+return runPromise;
+}
+async function apiRequest(url,options={}){
+const res=await executeApiRequest(url,options);
+return res.data;
+}
+async function fetchJson(url,options={}){
+const res=await executeApiRequest(url,{responseType:'json',...options});
+return res.data;
+}
+function createApiClient(
+defaults={}
+){
+const store=
+typeof defaults.cache==='object'&&defaults.cache!==null&&'get'in defaults.cache
+?(defaults.cache)
+:createCache({ttl:defaults.cacheTtl??30000,maxSize:defaults.cacheMaxSize??250});
+const cacheIndexKeys=new Set();
+const inflightMap=new Map();
+const trackedStore={
+get:(k)=>store.get(k),
+set:(k,v,ttl)=>{
+cacheIndexKeys.add(k);
+store.set(k,v,ttl);
+},
+has:(k)=>store.has(k),
+delete:(k)=>{
+cacheIndexKeys.delete(k);
+return store.delete(k);
+},
+clear:()=>{
+cacheIndexKeys.clear();
+store.clear();
+},
+get size(){
+return store.size;
+},
+};
+const mergeOptions=(perCall={})=>{
+const defH=defaults.headers;
+const callH=perCall.headers;
+const mergedHeaders=
+typeof defH==='function'||typeof callH==='function'
+?async()=>({
+...(typeof defH==='function'?await defH():defH??{}),
+...(typeof callH==='function'?await callH():callH??{}),
+})
+:{...(defH??{}),...(callH??{})};
+const cacheOpt=
+perCall.cache===false
+?false
+:perCall.cache&&typeof perCall.cache==='object'&&!('get'in perCall.cache)
+?{store:trackedStore,...(perCall.cache)}
+:perCall.cache===true
+?{store:trackedStore,ttl:defaults.cacheTtl}
+:defaults.cache===false
+?false
+:{store:trackedStore,ttl:defaults.cacheTtl};
+const mergedToast=
+perCall.errorToast===false
+?false
+:typeof perCall.errorToast==='object'&&typeof defaults.errorToast==='object'
+?{...defaults.errorToast,...perCall.errorToast}
+:perCall.errorToast??defaults.errorToast;
+return{
+...defaults,
+...perCall,
+headers:mergedHeaders,
+cache:cacheOpt,
+errorToast:mergedToast,
+};
+};
+const requestWithMeta=(url,options={})=>
+executeApiRequest(url,mergeOptions(options),inflightMap);
+const request=async(url,options={})=>{
+const res=await requestWithMeta(url,options);
+return res.data;
+};
+return{
+request,
+requestWithMeta,
+get:(url,options={})=>
+request(url,{...options,method:'GET'}),
+post:(url,body,options={})=>
+request(url,{...options,method:'POST',body}),
+put:(url,body,options={})=>
+request(url,{...options,method:'PUT',body}),
+patch:(url,body,options={})=>
+request(url,{...options,method:'PATCH',body}),
+delete:(url,options={})=>
+request(url,{...options,method:'DELETE'}),
+clearCache:()=>trackedStore.clear(),
+invalidateCache:(matcher)=>{
+let count=0;
+const matchFn=
+typeof matcher==='function'
+?matcher
+:matcher instanceof RegExp
+?(k)=>matcher.test(k)
+:(k)=>k.includes(matcher);
+for(const k of Array.from(cacheIndexKeys)){
+if(matchFn(k)&&trackedStore.delete(k))count++;
+}
+return count;
+},
+get cache(){
+return trackedStore;
+},
+};
+}
+function matchUrlPattern(pattern,url){
+const cleanUrl=String(url??'');
+const UP=(globalThis).URLPattern;
+if(typeof UP==='function'){
+try{
+const isFull=/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(pattern);
+const matcher=new UP(isFull?pattern:{pathname:pattern});
+const res=matcher.exec(cleanUrl,'http://localhost');
+if(!res)return{matched:false,params:{},url:cleanUrl};
+return{matched:true,params:{...(res.pathname?.groups??{})},url:cleanUrl};
+}catch{
+}
+}
+let pathname=cleanUrl;
+try{
+if(/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(cleanUrl))pathname=new URL(cleanUrl).pathname;
+else pathname=cleanUrl.split(/[?#]/)[0];
+}catch{
+pathname=cleanUrl.split(/[?#]/)[0];
+}
+const paramNames=[];
+const regexSrc=pattern
+.replace(/([.+?^=!:${}()|[\]/\\])/g,(m)=>(m===':'||m==='*'?m:`\\${m}`))
+.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g,(_,name)=>{
+paramNames.push(name);
+return'([^/]+)';
+})
+.replace(/\*/g,()=>{
+paramNames.push('wildcard');
+return'(.*)';
+});
+const match=new RegExp(`^${regexSrc}$`).exec(pathname);
+if(!match)return{matched:false,params:{},url:cleanUrl};
+const params={};
+for(let i=0;i<paramNames.length;i++)params[paramNames[i]]=match[i+1];
+return{matched:true,params,url:cleanUrl};
+}
+async function copyText(text){
+const val=String(text??'');
+const nav=(globalThis).navigator;
+if(nav?.clipboard?.writeText){
+try{
+await nav.clipboard.writeText(val);
+return true;
+}catch{
+}
+}
+const doc=(globalThis).document;
+if(doc?.body&&typeof doc.execCommand==='function'){
+const ta=doc.createElement('textarea');
+ta.value=val;
+ta.style.cssText='position:fixed;left:-9999px;top:-9999px;opacity:0;';
+doc.body.appendChild(ta);
+ta.select();
+try{
+return Boolean(doc.execCommand('copy'));
+}catch{
+return false;
+}finally{
+ta.remove();
+}
+}
+return false;
+}
+async function readClipboard(){
+const nav=(globalThis).navigator;
+if(!nav?.clipboard?.readText)return null;
+try{
+return await nav.clipboard.readText();
+}catch{
+return null;
+}
+}
+function createBroadcast(channelName){
+const BC=(globalThis).BroadcastChannel;
+const channel=typeof BC==='function'?new BC(channelName):null;
+return{
+post(message){
+channel?.postMessage(message);
+},
+onMessage(handler){
+if(!channel)return()=>{};
+const listener=(ev)=>handler(ev.data,ev);
+channel.addEventListener('message',listener);
+return()=>channel.removeEventListener('message',listener);
+},
+close(){
+channel?.close();
+},
+};
+}
+const VERSION='1.2.0';
+const ft={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,windowed,binarySearch,setUnion,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,pivot,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,produce,redact,sortKeys,renameKeys,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,interpolate,fuzzyMatch,toCsv,parseCsv,graphemes,segmentWords,formatList,pluralize,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,stripAnsi,after,before,curry,curryRight,debounce,memoize,rateLimit,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,poll,pFilter,createQueue,circuitBreaker,batchAsync,singleFlight,withTimeoutSignal,withResolvers,pSettled,measureAsync,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,formatCurrency,formatNumber,randomInt,formatDuration,relativeTime,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,createEmitter,uuid,coalesce,sha256,parseJwt,isValidUrl,createCache,stopwatch,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,createSignal,thru,toBase64,fromBase64,base64UrlEncode,base64UrlDecode,detectImageFormat,isImage,getImageDimensions,toDataUrl,parseDataUrl,imageToBase64,base64ToBlob,convertImage,heicToJpg,isHeic,hmacSha256,verifyHmac,encryptText,decryptText,hashObject,randomToken,streamToBytes,streamToText,compressText,decompressText,renderHtmlTemplate,dismissToast,clearToasts,showToast,apiRequest,fetchJson,createApiClient,matchUrlPattern,copyText,readClipboard,createBroadcast,ApiError};
+export { VERSION, clone, isEmpty, toArray, toNumber, toFinite, toInteger, toPlainObject, toString, safeJsonParse, castArray, cloneWith, cloneDeep, cloneDeepWith, conformsTo, eq, gt, gte, lt, lte, isArguments, isArray, isArrayBuffer, isArrayLikeObject, isBoolean, isDate, isElement, isEqual, isEqualWith, isError, isFinite, isFunction, isInteger, isMap, isMatch, isMatchWith, isNaN, isNative, isNil, isNull, isNumber, isObject, isRegExp, isSafeInteger, isSet, isString, isSymbol, isTypedArray, isUndefined, isWeakMap, isWeakSet, toLength, toSafeInteger, isDefined, isNonEmpty, isArrayLike, isLength, isPlainObject, isObjectLike, chunk, compact, difference, differenceBy, differenceWith, dropRight, dropWhile, dropRightWhile, findIndex, findLastIndex, fromPairs, intersection, intersectionBy, intersectionWith, pull, pullAt, remove, sortedIndex, sortedUniq, takeRight, takeWhile, takeRightWhile, uniqBy, uniqWith, unionBy, without, xor, xorBy, zip, zipObject, toggle, move, insertAt, removeAt, paginate, windowed, binarySearch, setUnion, concat, drop, fill, head, first, flatten, flattenDeep, flattenDepth, indexOf, initial, join, last, lastIndexOf, nth, pullAll, reverse, slice, tail, take, uniq, union, unzip, forEach, forEachRight, map, filter, reject, find, findLast, every, some, reduce, reduceRight, countBy, groupBy, keyBy, groupMap, includes, invokeMap, orderBy, sortBy, partition, sample, shuffle, sampleSize, size, pivot, each, eachRight, indexBy, flatMap, flatMapDeep, flatMapDepth, assign, assignIn, defaults, defaultsDeep, toPairsIn, findKey, findLastKey, forIn, forOwn, functionsIn, has, hasIn, invert, invertBy, keysIn, mapKeys, mapValues, mergeWith, pick, pickBy, omit, omitBy, result, transform, unset, update, updateWith, diff, prune, flattenObject, unflattenObject, freezeDeep, produce, redact, sortKeys, renameKeys, extend, at, toPairs, entries, entriesIn, functions, get, keys, merge, set, setWith, values, valuesIn, pad, trim, trimStart, trimEnd, truncate, slugify, mask, truncateWords, formatBytes, interpolate, fuzzyMatch, toCsv, parseCsv, graphemes, segmentWords, formatList, pluralize, words, lowerFirst, upperFirst, capitalize, camelCase, kebabCase, snakeCase, lowerCase, upperCase, startCase, deburr, endsWith, startsWith, escape, unescape, escapeRegExp, padStart, padEnd, repeat, replace, split, toLower, toUpper, stripHtml, stripAnsi, after, before, curry, curryRight, debounce, memoize, rateLimit, ary, unary, bind, throttle, defer, delay, flip, negate, once, overArgs, partial, partialRight, rearg, rest, spread, wrap, timeout, retry, pMap, debounceAsync, throttleAsync, tryCatch, poll, pFilter, createQueue, circuitBreaker, batchAsync, singleFlight, withTimeoutSignal, withResolvers, pSettled, measureAsync, sleep, sum, sumBy, max, maxBy, min, minBy, median, percent, add, subtract, multiply, divide, ceil, floor, round, mean, meanBy, clamp, inRange, random, formatCurrency, formatNumber, randomInt, formatDuration, relativeTime, now, attempt, cond, range, times, invariant, assertNever, parseQuery, buildQuery, createEmitter, uuid, coalesce, sha256, parseJwt, isValidUrl, createCache, stopwatch, conforms, constant, defaultTo, flow, flowRight, identity, iteratee, matches, matchesProperty, method, methodOf, noop, nthArg, over, overEvery, overSome, property, propertyOf, rangeRight, stubArray, stubFalse, stubObject, stubString, stubTrue, uniqueId, toPath, pipe, tap, chain, createSignal, thru, toBase64, fromBase64, base64UrlEncode, base64UrlDecode, detectImageFormat, isImage, getImageDimensions, toDataUrl, parseDataUrl, imageToBase64, base64ToBlob, convertImage, heicToJpg, isHeic, hmacSha256, verifyHmac, encryptText, decryptText, hashObject, randomToken, streamToBytes, streamToText, compressText, decompressText, renderHtmlTemplate, dismissToast, clearToasts, showToast, apiRequest, fetchJson, createApiClient, matchUrlPattern, copyText, readClipboard, createBroadcast, ApiError };
 export default ft;

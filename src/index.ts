@@ -10,6 +10,10 @@ import * as number from './number.ts';
 import * as date from './date.ts';
 import * as util from './util.ts';
 import * as seq from './seq.ts';
+import * as media from './media.ts';
+import * as cryptoUtils from './crypto.ts';
+import * as streamUtils from './stream.ts';
+import * as webUtils from './web.ts';
 
 export * from './array.ts';
 export * from './collection.ts';
@@ -23,8 +27,12 @@ export * from './number.ts';
 export * from './date.ts';
 export * from './util.ts';
 export * from './seq.ts';
+export * from './media.ts';
+export * from './crypto.ts';
+export * from './stream.ts';
+export * from './web.ts';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 const ft = {
   VERSION,
@@ -40,6 +48,10 @@ const ft = {
   ...date,
   ...util,
   ...seq,
+  ...media,
+  ...cryptoUtils,
+  ...streamUtils,
+  ...webUtils,
 };
 
 export default ft;

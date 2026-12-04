@@ -99,6 +99,223 @@ export interface Emitter<Events extends Record<string, unknown[]> = Record<strin
   clear(event?: keyof Events): void;
 }
 
+export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif' | 'avif' | 'heic' | 'svg' | 'bmp' | 'ico';
+
+export interface ImageDimensions {
+  width: number;
+  height: number;
+  format: ImageFormat;
+}
+
+export interface ParsedDataUrl {
+  mimeType: string;
+  isBase64: boolean;
+  bytes: Uint8Array;
+  text: string;
+}
+
+export interface ConvertImageOptions {
+  format?: 'image/jpeg' | 'image/png' | 'image/webp' | 'jpeg' | 'png' | 'webp';
+  quality?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+  output?: 'blob' | 'base64' | 'dataUrl';
+}
+
+export interface HeicToJpgOptions {
+  quality?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+  output?: 'blob' | 'base64' | 'dataUrl';
+  decoder?: (bytes: Uint8Array) => Promise<Blob | Uint8Array | ArrayBuffer>;
+}
+
+export interface JwtParts<T = Record<string, unknown>> {
+  header: Record<string, unknown>;
+  payload: T;
+  signature: string;
+  isExpired: boolean;
+}
+
+export interface TtlCache<K, V> {
+  get(key: K): V | undefined;
+  set(key: K, value: V, customTtl?: number): void;
+  has(key: K): boolean;
+  delete(key: K): boolean;
+  clear(): void;
+  readonly size: number;
+}
+
+export interface Stopwatch {
+  elapsedMs(): number;
+  lap(): number;
+  reset(): void;
+}
+
+export interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T | PromiseLike<T>) => void;
+  reject: (reason?: unknown) => void;
+}
+
+export interface SettledSummary<R> {
+  fulfilled: R[];
+  rejected: unknown[];
+  results: PromiseSettledResult<R>[];
+}
+
+export type HmacEncoding = 'hex' | 'base64' | 'base64url';
+export type CompressionEncoding = 'gzip' | 'deflate' | 'deflate-raw';
+
+export type ToastPosition =
+  | 'top-right'
+  | 'top-left'
+  | 'top-center'
+  | 'bottom-right'
+  | 'bottom-left'
+  | 'bottom-center';
+
+export type ToastType = 'error' | 'success' | 'warning' | 'info';
+
+export interface ToastCustomPosition {
+  top?: string;
+  right?: string;
+  bottom?: string;
+  left?: string;
+  transform?: string;
+}
+
+export interface ToastOptions {
+  html?: string;
+  htmlUrl?: string;
+  data?: Record<string, unknown>;
+  title?: string;
+  message?: string;
+  type?: ToastType;
+  position?: ToastPosition | ToastCustomPosition;
+  duration?: number;
+  closable?: boolean;
+  escapeValues?: boolean;
+  maxVisible?: number;
+  zIndex?: number;
+  className?: string;
+  fetchImpl?: typeof fetch;
+  onClose?: (id: string) => void;
+  onRender?: (info: { id: string; html: string; position: string; data: Record<string, unknown> }) => void;
+}
+
+export interface ToastHandle {
+  id: string;
+  html: string;
+  position: string;
+  close: () => void;
+}
+
+export interface RetryPolicy {
+  attempts?: number;
+  delay?: number;
+  backoff?: number;
+  retryOnStatuses?: readonly number[];
+  retryWhen?: (error: unknown, attempt: number) => boolean;
+  onRetry?: (error: unknown, attempt: number, waitMs: number) => void;
+}
+
+export interface ApiCacheConfig {
+  store?: TtlCache<string, unknown>;
+  ttl?: number;
+  maxSize?: number;
+  key?: string;
+  methods?: readonly string[];
+  enabled?: boolean;
+}
+
+export interface ApiErrorToastConfig extends Omit<ToastOptions, 'html' | 'data'> {
+  html?: string | ((error: ApiError) => string);
+  when?: (error: ApiError) => boolean;
+  data?: Record<string, unknown>;
+  mapError?: (error: ApiError) => Record<string, unknown>;
+}
+
+export interface ApiRequestOptions {
+  baseUrl?: string;
+  method?: string;
+  headers?: Record<string, string> | (() => Record<string, string> | Promise<Record<string, string>>);
+  params?: Record<string, unknown>;
+  body?: unknown;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  responseType?: 'json' | 'text' | 'blob' | 'bytes' | 'raw';
+  retry?: number | RetryPolicy;
+  cache?: boolean | TtlCache<string, unknown> | ApiCacheConfig;
+  dedupe?: boolean;
+  errorToast?: boolean | ApiErrorToastConfig;
+  fetchImpl?: typeof fetch;
+  credentials?: RequestCredentials;
+  mode?: RequestMode;
+  onRequest?: (ctx: { url: string; init: RequestInit }) => void | Promise<void>;
+  onResponse?: (ctx: { url: string; response: Response; data: unknown; fromCache: boolean; durationMs: number }) => void;
+  onError?: (error: ApiError) => void | Promise<void>;
+}
+
+export interface ApiResponse<T = unknown> {
+  data: T;
+  status: number;
+  statusText: string;
+  headers: Record<string, string>;
+  url: string;
+  fromCache: boolean;
+  durationMs: number;
+}
+
+export interface ApiClient {
+  request<T = unknown>(url: string, options?: ApiRequestOptions): Promise<T>;
+  requestWithMeta<T = unknown>(url: string, options?: ApiRequestOptions): Promise<ApiResponse<T>>;
+  get<T = unknown>(url: string, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T>;
+  post<T = unknown>(url: string, body?: unknown, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T>;
+  put<T = unknown>(url: string, body?: unknown, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T>;
+  patch<T = unknown>(url: string, body?: unknown, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T>;
+  delete<T = unknown>(url: string, options?: Omit<ApiRequestOptions, 'method'>): Promise<T>;
+  clearCache(): void;
+  invalidateCache(matcher: string | RegExp | ((key: string) => boolean)): number;
+  readonly cache: TtlCache<string, unknown>;
+}
+
+export declare class ApiError extends Error {
+  status: number;
+  statusText: string;
+  url: string;
+  method: string;
+  code: string;
+  data: unknown;
+  durationMs: number;
+  causeError?: unknown;
+  constructor(
+    message: string,
+    info?: {
+      status?: number;
+      statusText?: string;
+      url?: string;
+      method?: string;
+      code?: string;
+      data?: unknown;
+      durationMs?: number;
+      causeError?: unknown;
+    }
+  );
+}
+
+export interface UrlPatternMatch {
+  matched: boolean;
+  params: Record<string, string | undefined>;
+  url: string;
+}
+
+export interface BroadcastHelper<T = unknown> {
+  post(message: T): void;
+  onMessage(handler: (message: T, event?: unknown) => void): () => void;
+  close(): void;
+}
+
 export const VERSION: string;
 
 // Array
@@ -161,6 +378,7 @@ export function removeAt<T>(arr: readonly T[], index: number): T[];
 export function paginate<T>(arr: readonly T[], page?: number, pageSize?: number): PaginationResult<T>;
 export function windowed<T>(arr: readonly T[], size?: number, step?: number): T[][];
 export function binarySearch<T>(sortedArr: readonly T[], target: T, compare?: (a: T, b: T) => number): number;
+export function setUnion<T>(...iterables: ReadonlyArray<Iterable<T>>): Set<T>;
 
 // Collection
 export function countBy<T>(collection: readonly T[] | Record<string, T>, iteratee?: Iteratee<T>): Record<string, number>;
@@ -288,6 +506,10 @@ export function fuzzyMatch(query?: string, target?: string): FuzzyMatchResult;
 export function stripAnsi(str?: string): string;
 export function toCsv(rows: ReadonlyArray<Record<string, unknown>>, options?: CsvOptions): string;
 export function parseCsv(csv?: string, options?: CsvOptions): Array<Record<string, string>>;
+export function graphemes(str?: string, locale?: string): string[];
+export function segmentWords(str?: string, locale?: string): string[];
+export function formatList(items: Iterable<unknown>, options?: { locale?: string; style?: 'long' | 'short' | 'narrow'; type?: 'conjunction' | 'disjunction' | 'unit' }): string;
+export function pluralize(count: number, singular: string, plural?: string, options?: { includeCount?: boolean; locale?: string }): string;
 
 // Lang
 export function castArray<T>(value?: T | T[]): T[];
@@ -387,6 +609,11 @@ export function pFilter<T>(items: Iterable<T>, predicate: (item: T, index: numbe
 export function createQueue(options?: { concurrency?: number }): AsyncQueue;
 export function circuitBreaker<T extends (...args: any[]) => Promise<any>>(fn: T, options?: CircuitBreakerOptions): ((...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>) & { getState: () => 'CLOSED' | 'OPEN' | 'HALF_OPEN'; reset: () => void };
 export function batchAsync<K, V>(batchFn: (keys: K[]) => Promise<V[] | Map<K, V>>, options?: { wait?: number; maxBatchSize?: number }): (key: K) => Promise<V>;
+export function singleFlight<K, V>(fn: (key: K) => Promise<V>): (key: K) => Promise<V>;
+export function withTimeoutSignal(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal;
+export function withResolvers<T = void>(): Deferred<T>;
+export function pSettled<T, R>(items: Iterable<T>, mapper: (item: T, index: number, array: T[]) => Promise<R> | R, options?: { concurrency?: number }): Promise<SettledSummary<R>>;
+export function measureAsync<T>(fn: () => Promise<T> | T): Promise<{ result: T; durationMs: number }>;
 
 // Math, Number, Date
 export function add(a: number, b: number): number;
@@ -411,6 +638,7 @@ export function inRange(number: number, start: number, end?: number): boolean;
 export function random(lower?: number | boolean, upper?: number, floating?: boolean): number;
 export function randomInt(min: number, max: number): number;
 export function formatCurrency(amount: number, currency?: string, locale?: string, options?: Intl.NumberFormatOptions): string;
+export function formatNumber(value: number, locale?: string, options?: Intl.NumberFormatOptions): string;
 export function now(): number;
 export function formatDuration(ms: number): string;
 export function relativeTime(date: Date | number | string, baseDate?: Date | number | string, locale?: string): string;
@@ -453,6 +681,54 @@ export function buildQuery(params?: Record<string, unknown>): string;
 export function createEmitter<Events extends Record<string, unknown[]> = Record<string, any[]>>(): Emitter<Events>;
 export function uuid(): string;
 export function coalesce<T = unknown>(...values: Array<T | (() => T) | null | undefined>): T | undefined;
+export function sha256(input: string | Uint8Array | ArrayBuffer): Promise<string>;
+export function parseJwt<T = Record<string, unknown>>(token: string): JwtParts<T> | null;
+export function isValidUrl(input: string, protocols?: readonly string[]): boolean;
+export function createCache<K = string, V = unknown>(options?: { ttl?: number; maxSize?: number }): TtlCache<K, V>;
+export function stopwatch(): Stopwatch;
+
+// Media, Image & Base64
+export function toBase64(input: string | Uint8Array | ArrayBuffer): string;
+export function fromBase64(base64: string): Uint8Array;
+export function base64UrlEncode(input: string | Uint8Array | ArrayBuffer): string;
+export function base64UrlDecode(str: string): string;
+export function detectImageFormat(input: Uint8Array | ArrayBuffer | string): ImageFormat | null;
+export function isImage(input: Uint8Array | ArrayBuffer | string, allowedFormats?: readonly ImageFormat[]): boolean;
+export function isHeic(input: Uint8Array | ArrayBuffer | string): boolean;
+export function getImageDimensions(input: Uint8Array | ArrayBuffer | string): ImageDimensions | null;
+export function toDataUrl(input: Uint8Array | ArrayBuffer | string, mimeType?: string): string;
+export function parseDataUrl(dataUrl: string): ParsedDataUrl | null;
+export function imageToBase64(fileOrBlob: Blob, includePrefix?: boolean): Promise<string>;
+export function base64ToBlob(base64OrDataUrl: string, mimeType?: string): Blob;
+export function convertImage(input: Blob | Uint8Array | ArrayBuffer | string, options?: ConvertImageOptions): Promise<Blob | string>;
+export function heicToJpg(input: Blob | Uint8Array | ArrayBuffer | string, options?: HeicToJpgOptions): Promise<Blob | string>;
+
+// Crypto (Web Crypto)
+export function hmacSha256(data: string | Uint8Array | ArrayBuffer, secret: string | Uint8Array, encoding?: HmacEncoding): Promise<string>;
+export function verifyHmac(data: string | Uint8Array | ArrayBuffer, signature: string, secret: string | Uint8Array, encoding?: HmacEncoding): Promise<boolean>;
+export function encryptText(plaintext: string, password: string): Promise<string>;
+export function decryptText(token: string, password: string): Promise<string>;
+export function hashObject(value: unknown): Promise<string>;
+export function randomToken(length?: number, alphabet?: string): string;
+
+// Streams & Compression
+export function streamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array>;
+export function streamToText(stream: ReadableStream<Uint8Array | string>): Promise<string>;
+export function compressText(input: string | Uint8Array | ArrayBuffer, options?: { format?: CompressionEncoding; output?: 'base64' | 'bytes' }): Promise<string | Uint8Array>;
+export function decompressText(input: string | Uint8Array | ArrayBuffer, options?: { format?: CompressionEncoding }): Promise<string>;
+
+// Web, API Client & HTML Toast
+export function renderHtmlTemplate(template: string, data?: Record<string, unknown>, options?: { escapeValues?: boolean; fallback?: string }): string;
+export function showToast(options?: ToastOptions): Promise<ToastHandle>;
+export function dismissToast(id: string): boolean;
+export function clearToasts(position?: ToastPosition): number;
+export function apiRequest<T = unknown>(url: string, options?: ApiRequestOptions): Promise<T>;
+export function fetchJson<T = unknown>(url: string, options?: ApiRequestOptions): Promise<T>;
+export function createApiClient(defaults?: ApiRequestOptions & { cacheTtl?: number; cacheMaxSize?: number }): ApiClient;
+export function matchUrlPattern(pattern: string, url: string): UrlPatternMatch;
+export function copyText(text: string): Promise<boolean>;
+export function readClipboard(): Promise<string | null>;
+export function createBroadcast<T = unknown>(channelName: string): BroadcastHelper<T>;
 
 export function pipe<A>(value: A): A;
 export function pipe<A, B>(value: A, fn1: (a: A) => B): B;

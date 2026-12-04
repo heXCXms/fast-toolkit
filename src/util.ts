@@ -238,3 +238,143 @@ export function coalesce<T = unknown>(...values: Array<T | (() => T) | null | un
   }
   return undefined;
 }
+
+/** Computes a lowercase hex SHA-256 hash using native Web Crypto across browsers and Node 18+. */
+export async function sha256(input: string | Uint8Array | ArrayBuffer): Promise<string> {
+  const c = globalThis.crypto;
+  if (!c?.subtle) throw new Error('Web Crypto subtle.digest is unavailable in this environment');
+  const bytes =
+    typeof input === 'string'
+      ? new TextEncoder().encode(input)
+      : input instanceof ArrayBuffer
+      ? new Uint8Array(input)
+      : input;
+  const ab = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(ab).set(bytes);
+  const hashBuffer = await c.subtle.digest('SHA-256', ab);
+  return Array.from(new Uint8Array(hashBuffer), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export interface JwtParts<T = Record<string, unknown>> {
+  header: Record<string, unknown>;
+  payload: T;
+  signature: string;
+  isExpired: boolean;
+}
+
+/** Safely decodes a JWT into `{ header, payload, signature, isExpired }` without throwing on bad input. */
+export function parseJwt<T = Record<string, unknown>>(token: string): JwtParts<T> | null {
+  const parts = String(token ?? '').split('.');
+  if (parts.length !== 3 || !parts[0] || !parts[1]) return null;
+  try {
+    const decodeB64Url = (s: string) => {
+      const norm = s.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = norm + '='.repeat((4 - (norm.length % 4)) % 4);
+      const g = globalThis as { Buffer?: { from: (x: string, e: string) => Uint8Array } };
+      const bytes = g.Buffer
+        ? g.Buffer.from(pad, 'base64')
+        : Uint8Array.from(atob(pad), (ch) => ch.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    };
+    const header = decodeB64Url(parts[0]) as Record<string, unknown>;
+    const payload = decodeB64Url(parts[1]) as T & { exp?: number };
+    const isExpired = typeof payload?.exp === 'number' ? Date.now() >= payload.exp * 1000 : false;
+    return { header, payload, signature: parts[2], isExpired };
+  } catch {
+    return null;
+  }
+}
+
+/** Validates whether a string is a valid URL restricted to safe protocols (`http:` / `https:` by default). */
+export function isValidUrl(input: string, protocols: readonly string[] = ['http:', 'https:']): boolean {
+  if (typeof input !== 'string' || !input.trim()) return false;
+  try {
+    const url = new URL(input);
+    return protocols.includes(url.protocol);
+  } catch {
+    return false;
+  }
+}
+
+export interface TtlCache<K, V> {
+  get(key: K): V | undefined;
+  set(key: K, value: V, customTtl?: number): void;
+  has(key: K): boolean;
+  delete(key: K): boolean;
+  clear(): void;
+  readonly size: number;
+}
+
+/** Creates a bounded LRU + TTL in-memory cache (`get`, `set`, `has`, `delete`, `clear`, `size`). */
+export function createCache<K = string, V = unknown>({
+  ttl,
+  maxSize = 500,
+}: { ttl?: number; maxSize?: number } = {}): TtlCache<K, V> {
+  const store = new Map<K, { val: V; exp: number | null }>();
+  const limit = Math.max(1, Math.trunc(maxSize));
+
+  const isExpired = (entry: { exp: number | null }) => entry.exp !== null && Date.now() >= entry.exp;
+
+  return {
+    get(key: K): V | undefined {
+      const entry = store.get(key);
+      if (!entry) return undefined;
+      if (isExpired(entry)) {
+        store.delete(key);
+        return undefined;
+      }
+      store.delete(key);
+      store.set(key, entry);
+      return entry.val;
+    },
+    set(key: K, val: V, customTtl = ttl): void {
+      if (store.has(key)) store.delete(key);
+      else if (store.size >= limit) {
+        const oldest = store.keys().next().value as K;
+        store.delete(oldest);
+      }
+      const exp = customTtl != null ? Date.now() + Math.max(0, customTtl) : null;
+      store.set(key, { val, exp });
+    },
+    has(key: K): boolean {
+      const entry = store.get(key);
+      if (!entry) return false;
+      if (isExpired(entry)) {
+        store.delete(key);
+        return false;
+      }
+      return true;
+    },
+    delete: (key: K) => store.delete(key),
+    clear: () => store.clear(),
+    get size() {
+      for (const [k, v] of store) if (isExpired(v)) store.delete(k);
+      return store.size;
+    },
+  };
+}
+
+export interface Stopwatch {
+  elapsedMs(): number;
+  lap(): number;
+  reset(): void;
+}
+
+/** High-resolution stopwatch helper (`elapsedMs`, `lap`, `reset`) for timing operations. */
+export function stopwatch(): Stopwatch {
+  let start = performance.now();
+  let lastLap = start;
+  return {
+    elapsedMs: () => Number((performance.now() - start).toFixed(3)),
+    lap() {
+      const nowMs = performance.now();
+      const delta = Number((nowMs - lastLap).toFixed(3));
+      lastLap = nowMs;
+      return delta;
+    },
+    reset() {
+      start = performance.now();
+      lastLap = start;
+    },
+  };
+}

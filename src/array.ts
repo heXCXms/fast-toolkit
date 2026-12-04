@@ -425,3 +425,21 @@ export function binarySearch<T>(
   }
   return -1;
 }
+
+/** Computes a deduplicated `Set` union across two or more iterables, using native ES2025 `Set.prototype.union` when available. */
+export function setUnion<T>(...iterables: ReadonlyArray<Iterable<T>>): Set<T> {
+  const result = new Set<T>();
+  for (let i = 0; i < iterables.length; i++) {
+    const itemSet = iterables[i];
+    if (!itemSet) continue;
+    const nativeUnion = (result as unknown as { union?: (other: Set<T>) => Set<T> }).union;
+    if (itemSet instanceof Set && typeof nativeUnion === 'function') {
+      const merged = nativeUnion.call(result, itemSet);
+      result.clear();
+      for (const v of merged) result.add(v);
+    } else {
+      for (const v of itemSet) result.add(v);
+    }
+  }
+  return result;
+}

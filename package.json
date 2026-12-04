@@ -1,6 +1,6 @@
 {
   "name": "fast-toolkit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "FastToolkit — High-performance, TypeScript-first, zero-dependency, tree-shakable modern JavaScript & TypeScript utility library with async concurrency, deep diff, prune, pipe, and UI state helpers.",
   "keywords": [
     "fast-toolkit",
@@ -102,6 +102,22 @@
     "./seq": {
       "types": "./types/index.d.ts",
       "import": "./dist/seq.js"
+    },
+    "./media": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/media.js"
+    },
+    "./crypto": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/crypto.js"
+    },
+    "./stream": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/stream.js"
+    },
+    "./web": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/web.js"
     },
     "./package.json": "./package.json"
   },
