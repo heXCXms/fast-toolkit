@@ -1387,7 +1387,7 @@ return {
       // Explorer Dataset
       var EXAMPLES = [
         // v1.2.0 New Featured Methods
-        { name: 'renderHtmlTemplate', cat: 'web', badge: 'v1.2', isNew: true, desc: 'Renders any HTML file/template string with dynamic JSON values while stripping <script> tags and escaping values.', sig: 'renderHtmlTemplate(template, data?, { escapeValues?, fallback? }?): string', args: ['"<div class=\'err\'>[{{status}}] {{message}}</div>"', '{"status":503,"message":"<script>x</script>Overloaded"}'] },
+        { name: 'renderHtmlTemplate', cat: 'web', badge: 'v1.2', isNew: true, desc: 'Renders any HTML file/template string with dynamic JSON values while stripping <script> tags and escaping values.', sig: 'renderHtmlTemplate(template, data?, { escapeValues?, fallback? }?): string', args: ['"<div class=\'err\'>[{{status}}] {{message}}</div>"', '{"status":503,"message":"<scr' + 'ipt>x</scr' + 'ipt>Overloaded"}'] },
         { name: 'showToast', cat: 'web', badge: 'v1.2', isNew: true, desc: 'Renders a customizable HTML/JSON toast notification at any screen position (or loads external htmlUrl templates).', sig: 'showToast(options: ToastOptions): Promise<ToastHandle>', args: ['{"type":"error","title":"Request Failed","message":"HTTP 503 Service Unavailable","position":"bottom-right","duration":4000}'] },
         { name: 'createApiClient', cat: 'web', badge: 'v1.2', isNew: true, desc: 'Creates a configured API client with TTL cache, smart retries, GET dedupe, and automatic errorToast on failures.', sig: 'createApiClient(defaults): ApiClient', args: ['{"baseUrl":"https://api.example.com","cacheTtl":30000,"retry":3}'] },
         { name: 'matchUrlPattern', cat: 'web', badge: 'v1.2', isNew: true, desc: 'Matches URL routes (/users/:id/posts/:postId) and extracts named params cleanly.', sig: 'matchUrlPattern(pattern, url): { matched, params, url }', args: ['"/users/:id/posts/:postId"', '"/users/42/posts/7"'] },
@@ -1590,7 +1590,7 @@ return {
         container.innerHTML = '';
         var cases = [
           ['renderHtmlTemplate() XSS-safe bind', function () {
-            var h = ft.renderHtmlTemplate('<b>{{s}}</b> {{m}}<script>x</script>', { s: 500, m: '<img>' });
+            var h = ft.renderHtmlTemplate('<b>{{s}}</b> {{m}}<scr' + 'ipt>x</scr' + 'ipt>', { s: 500, m: '<img>' });
             return h === '<b>500</b> &lt;img&gt;';
           }],
           ['showToast() custom position & close()', async function () {
