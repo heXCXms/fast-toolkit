@@ -3,6 +3,9 @@ name: Publish to npm
 on:
   release:
     types: [published]
+  push:
+    tags:
+      - 'v*'
 
 jobs:
   publish:
@@ -18,4 +21,11 @@ jobs:
           node-version: 24
       - run: npm install -g npm@latest
       - run: npm test
-      - run: npm publish --provenance --access public
+      - name: Publish to npm if not already published
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          if npm view "fast-toolkit@$VER" version >/dev/null 2>&1; then
+            echo "fast-toolkit@$VER is already published on npm."
+          else
+            npm publish --provenance --access public
+          fi
