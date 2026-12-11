@@ -1264,17 +1264,18 @@ return {
     </footer>
   </main>
 
-  <script src="./fast-toolkit.browser.js"></script>
+  <script src="./fast-toolkit.browser.js?v=1.2.0-400"></script>
   <script>
     (function () {
       var ft = window.FastToolkit;
       if (!ft) return;
 
       var allKeys = Object.keys(ft).filter(function (k) { return k !== 'VERSION'; }).sort();
+      var totalExports = Object.keys(ft).length;
       document.getElementById('nav-ver').textContent = 'v' + ft.VERSION;
-      document.getElementById('hero-export-count').textContent = allKeys.length;
-      document.getElementById('hud-exports').textContent = allKeys.length;
-      document.getElementById('explorer-total').textContent = allKeys.length;
+      document.getElementById('hero-export-count').textContent = totalExports;
+      document.getElementById('hud-exports').textContent = totalExports;
+      document.getElementById('explorer-total').textContent = totalExports;
 
       // Square Radio Theme Picker (synced with fast-date-kit)
       var htmlEl = document.documentElement;
