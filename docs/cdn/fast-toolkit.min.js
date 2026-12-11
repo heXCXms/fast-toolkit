@@ -1770,6 +1770,18 @@ const category=typeof Intl.PluralRules==='function'?new Intl.PluralRules(locale)
 const word=category==='one'?singular:plural??(singular.endsWith('s')?`${singular}es`:`${singular}s`);
 return includeCount?`${n} ${word}`:word;
 }
+function maskEmail(email='',visibleChars=2){
+const s=String(email??'').trim();
+const atIdx=s.indexOf('@');
+if(atIdx<=0||atIdx===s.length-1)return s;
+const local=s.slice(0,atIdx);
+const domain=s.slice(atIdx+1);
+const keep=Math.max(1,Math.min(Math.trunc(visibleChars),Math.max(1,local.length-1)));
+if(local.length<=2)return`${local[0]}*@${domain}`;
+const tailChar=local.length>keep+1?local[local.length-1]:'';
+const stars='*'.repeat(Math.max(2,local.length-keep-tailChar.length));
+return`${local.slice(0, keep)}${stars}${tailChar}@${domain}`;
+}
 function after(n,fn){
 let count=Math.trunc(n);
 return function(...args){
@@ -2784,6 +2796,15 @@ lastLap=start;
 },
 };
 }
+function ensureError(value){
+if(value instanceof Error)return value;
+if(typeof value==='string')return new Error(value||'Unknown error');
+try{
+return new Error(JSON.stringify(value));
+}catch{
+return new Error(String(value));
+}
+}
 function pipe(value,...fns){
 let acc=value;
 for(let i=0;i<fns.length;i++)acc=fns[i](acc);
@@ -3345,6 +3366,39 @@ if(buf[i]<maxValid)out+=chars[buf[i]%chars.length];
 }
 return out;
 }
+async function verifyJwt(
+token,
+secret,
+{checkExpiry=true,clockToleranceSec=0}={}
+){
+const parts=String(token??'').split('.');
+if(parts.length!==3||!parts[0]||!parts[1]||!parts[2]){
+return{valid:false,expired:false,reason:'MALFORMED_TOKEN'};
+}
+try{
+const header=JSON.parse(new TextDecoder().decode(cryptoFromB64(parts[0])));
+const payload=JSON.parse(new TextDecoder().decode(cryptoFromB64(parts[1])))
+;
+if(header.alg!=='HS256'){
+return{valid:false,expired:false,reason:'UNSUPPORTED_ALG',header,payload};
+}
+const sigOk=await verifyHmac(`${parts[0]}.${parts[1]}`,parts[2],secret,'base64url');
+if(!sigOk){
+return{valid:false,expired:false,reason:'INVALID_SIGNATURE',header,payload};
+}
+const nowSec=Math.floor(Date.now()/1000);
+const tol=Math.max(0,clockToleranceSec);
+if(checkExpiry&&typeof payload.exp==='number'&&nowSec-tol>=payload.exp){
+return{valid:false,expired:true,reason:'TOKEN_EXPIRED',header,payload};
+}
+if(checkExpiry&&typeof payload.nbf==='number'&&nowSec+tol<payload.nbf){
+return{valid:false,expired:false,reason:'TOKEN_NOT_ACTIVE',header,payload};
+}
+return{valid:true,expired:false,header,payload};
+}catch{
+return{valid:false,expired:false,reason:'INVALID_JSON'};
+}
+}
 const streamEncodeBytes=(input)=>{
 const raw=
 typeof input==='string'
@@ -3451,6 +3505,30 @@ controller.close();
 },
 });
 return streamToText(src.pipeThrough(new DS(format)));
+}
+async function*streamLines(
+stream
+){
+const reader=stream.getReader();
+const decoder=new TextDecoder();
+let buffer='';
+try{
+while(true){
+const{done,value}=await reader.read();
+if(done)break;
+const chunk=typeof value==='string'?value:value?decoder.decode(value,{stream:true}):'';
+buffer+=chunk;
+const lines=buffer.split(/\r?\n/);
+buffer=lines.pop()??'';
+for(let i=0;i<lines.length;i++){
+yield lines[i];
+}
+}
+buffer+=decoder.decode();
+if(buffer.length>0)yield buffer;
+}finally{
+reader.releaseLock();
+}
 }
 class ApiError extends Error{
 status;
@@ -4119,8 +4197,250 @@ channel?.close();
 },
 };
 }
+function createStorage(
+namespace='ft',
+{storage='local',defaultTtlMs}={}
+){
+const mem=new Map();
+const memBackend={
+getItem:(k)=>(mem.has(k)?mem.get(k):null),
+setItem:(k,v)=>{
+mem.set(k,v);
+},
+removeItem:(k)=>{
+mem.delete(k);
+},
+clear:()=>mem.clear(),
+get length(){
+return mem.size;
+},
+key:(idx)=>Array.from(mem.keys())[idx]??null,
+};
+let backend=memBackend;
+if(typeof storage==='object'&&storage!==null){
+backend=storage;
+}else{
+try{
+const g=globalThis;
+const picked=storage==='session'?g.sessionStorage:g.localStorage;
+if(picked){
+const probe='__ft_probe__';
+picked.setItem(probe,'1');
+picked.removeItem(probe);
+backend=picked;
+}
+}catch{
+backend=memBackend;
+}
+}
+const prefix=namespace?`${namespace}:`:'';
+const fullKey=(k)=>`${prefix}${k}`;
+const readRecord=(key)=>{
+try{
+const raw=backend.getItem(fullKey(key));
+if(raw===null)return{hit:false};
+const parsed=JSON.parse(raw);
+if(parsed&&typeof parsed==='object'&&'v'in parsed){
+if(parsed.exp!=null&&Date.now()>=parsed.exp){
+backend.removeItem(fullKey(key));
+return{hit:false};
+}
+return{hit:true,value:parsed.v};
+}
+return{hit:true,value:parsed};
+}catch{
+return{hit:false};
+}
+};
+return{
+get(key,fallback){
+const rec=readRecord(key);
+return rec.hit?rec.value:fallback;
+},
+set(key,value,ttlMs=defaultTtlMs){
+const exp=ttlMs!=null?Date.now()+Math.max(0,ttlMs):null;
+const payload=JSON.stringify({v:value,exp});
+try{
+backend.setItem(fullKey(key),payload);
+}catch{
+memBackend.setItem(fullKey(key),payload);
+}
+},
+has:(key)=>readRecord(key).hit,
+remove(key){
+backend.removeItem(fullKey(key));
+},
+keys(){
+const out=[];
+for(let i=0;i<backend.length;i++){
+const k=backend.key(i);
+if(k&&(!prefix||k.startsWith(prefix))){
+const shortKey=prefix?k.slice(prefix.length):k;
+if(readRecord(shortKey).hit)out.push(shortKey);
+}
+}
+return out;
+},
+clear(){
+const owned=this.keys();
+for(let i=0;i<owned.length;i++)backend.removeItem(fullKey(owned[i]));
+},
+};
+}
+function downloadFile(
+data,
+filename,
+mimeType
+){
+const doc=(globalThis).document;
+if(!doc?.body||typeof URL==='undefined'||typeof URL.createObjectURL!=='function'||typeof Blob==='undefined'){
+return false;
+}
+const lower=String(filename??'').toLowerCase();
+const inferredMime=
+mimeType??
+(lower.endsWith('.json')
+?'application/json;charset=utf-8'
+:lower.endsWith('.csv')
+?'text/csv;charset=utf-8'
+:lower.endsWith('.svg')
+?'image/svg+xml'
+:typeof data==='string'
+?'text/plain;charset=utf-8'
+:'application/octet-stream');
+let blob;
+if(data instanceof Blob){
+blob=data;
+}else if(data instanceof Uint8Array){
+const ab=new ArrayBuffer(data.byteLength);
+new Uint8Array(ab).set(data);
+blob=new Blob([ab],{type:inferredMime});
+}else{
+blob=new Blob([data],{type:inferredMime});
+}
+const url=URL.createObjectURL(blob);
+const link=doc.createElement('a');
+link.href=url;
+link.download=filename||'download';
+link.style.display='none';
+doc.body.appendChild(link);
+link.click();
+link.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+return true;
+}
+function coerceFormScalar(val){
+if(typeof val!=='string')return val;
+if(val==='true')return true;
+if(val==='false')return false;
+if(val==='null')return null;
+if(val!==''&&!Number.isNaN(Number(val))&&/^-?\d+(?:\.\d+)?$/.test(val.trim())){
+return Number(val);
+}
+return val;
+}
+function formToObject(
+source,
+{coerce=false}={}
+){
+const entries=
+typeof FormData!=='undefined'&&source instanceof FormData
+?(source)
+:typeof(source)?.nodeName==='string'&&typeof FormData!=='undefined'
+?(new FormData(source))
+:(source);
+const out={};
+for(const[rawKey,rawVal]of entries||[]){
+const isExplicitArray=rawKey.endsWith('[]');
+const cleanKey=isExplicitArray?rawKey.slice(0,-2):rawKey;
+const parts=cleanKey.split('.').filter(Boolean);
+if(!parts.length||parts.some((p)=>!isSafeKey(p)))continue;
+const val=coerce?coerceFormScalar(rawVal):rawVal;
+let cur=out;
+for(let i=0;i<parts.length-1;i++){
+const k=parts[i];
+if(!isPlainObject(cur[k]))cur[k]={};
+cur=cur[k];
+}
+const leaf=parts[parts.length-1];
+if(isExplicitArray){
+if(!Array.isArray(cur[leaf]))cur[leaf]=[];
+(cur[leaf]).push(val);
+}else if(leaf in cur){
+if(Array.isArray(cur[leaf]))(cur[leaf]).push(val);
+else cur[leaf]=[cur[leaf],val];
+}else{
+cur[leaf]=val;
+}
+}
+return out;
+}
+function objectToFormData(obj,form,prefix=''){
+const fd=form??new FormData();
+if(!obj||typeof obj!=='object')return fd;
+for(const[key,val]of Object.entries(obj)){
+if(!isSafeKey(key)||val===undefined)continue;
+const fieldKey=prefix?`${prefix}.${key}`:key;
+if(val===null){
+fd.append(fieldKey,'');
+}else if(typeof Blob!=='undefined'&&val instanceof Blob){
+fd.append(fieldKey,val);
+}else if(Array.isArray(val)){
+for(let i=0;i<val.length;i++){
+const item=val[i];
+if(item===undefined)continue;
+if(typeof Blob!=='undefined'&&item instanceof Blob)fd.append(`${fieldKey}[]`,item);
+else if(isPlainObject(item))objectToFormData(item,fd,`${fieldKey}[${i}]`);
+else fd.append(`${fieldKey}[]`,item===null?'':String(item));
+}
+}else if(val instanceof Date){
+fd.append(fieldKey,val.toISOString());
+}else if(isPlainObject(val)){
+objectToFormData(val,fd,fieldKey);
+}else{
+fd.append(fieldKey,String(val));
+}
+}
+return fd;
+}
+function parseCookies(cookieHeader=''){
+const out={};
+const raw=String(cookieHeader??'');
+if(!raw.trim())return out;
+const parts=raw.split(';');
+for(let i=0;i<parts.length;i++){
+const part=parts[i].trim();
+if(!part)continue;
+const eq=part.indexOf('=');
+if(eq<=0)continue;
+const key=part.slice(0,eq).trim();
+if(!isSafeKey(key))continue;
+let val=part.slice(eq+1).trim();
+if(val.startsWith('"')&&val.endsWith('"')&&val.length>=2)val=val.slice(1,-1);
+try{
+out[key]=decodeURIComponent(val);
+}catch{
+out[key]=val;
+}
+}
+return out;
+}
+function serializeCookie(name,value,options={}){
+const parts=[`${encodeURIComponent(name)}=${encodeURIComponent(value)}`];
+if(options.maxAge!==undefined)parts.push(`Max-Age=${Math.trunc(options.maxAge)}`);
+if(options.domain)parts.push(`Domain=${options.domain}`);
+if(options.path)parts.push(`Path=${options.path}`);
+if(options.expires instanceof Date)parts.push(`Expires=${options.expires.toUTCString()}`);
+if(options.httpOnly)parts.push('HttpOnly');
+if(options.secure)parts.push('Secure');
+if(options.sameSite){
+const norm=options.sameSite.charAt(0).toUpperCase()+options.sameSite.slice(1).toLowerCase();
+parts.push(`SameSite=${norm}`);
+}
+return parts.join('; ');
+}
 const VERSION='1.2.0';
-const ft={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,windowed,binarySearch,setUnion,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,pivot,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,produce,redact,sortKeys,renameKeys,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,interpolate,fuzzyMatch,toCsv,parseCsv,graphemes,segmentWords,formatList,pluralize,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,stripAnsi,after,before,curry,curryRight,debounce,memoize,rateLimit,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,poll,pFilter,createQueue,circuitBreaker,batchAsync,singleFlight,withTimeoutSignal,withResolvers,pSettled,measureAsync,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,formatCurrency,formatNumber,randomInt,formatDuration,relativeTime,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,createEmitter,uuid,coalesce,sha256,parseJwt,isValidUrl,createCache,stopwatch,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,createSignal,thru,toBase64,fromBase64,base64UrlEncode,base64UrlDecode,detectImageFormat,isImage,getImageDimensions,toDataUrl,parseDataUrl,imageToBase64,base64ToBlob,convertImage,heicToJpg,isHeic,hmacSha256,verifyHmac,encryptText,decryptText,hashObject,randomToken,streamToBytes,streamToText,compressText,decompressText,renderHtmlTemplate,dismissToast,clearToasts,showToast,apiRequest,fetchJson,createApiClient,matchUrlPattern,copyText,readClipboard,createBroadcast,ApiError};
+const ft={VERSION,clone,isEmpty,toArray,toNumber,toFinite,toInteger,toPlainObject,toString,safeJsonParse,castArray,cloneWith,cloneDeep,cloneDeepWith,conformsTo,eq,gt,gte,lt,lte,isArguments,isArray,isArrayBuffer,isArrayLikeObject,isBoolean,isDate,isElement,isEqual,isEqualWith,isError,isFinite,isFunction,isInteger,isMap,isMatch,isMatchWith,isNaN,isNative,isNil,isNull,isNumber,isObject,isRegExp,isSafeInteger,isSet,isString,isSymbol,isTypedArray,isUndefined,isWeakMap,isWeakSet,toLength,toSafeInteger,isDefined,isNonEmpty,isArrayLike,isLength,isPlainObject,isObjectLike,chunk,compact,difference,differenceBy,differenceWith,dropRight,dropWhile,dropRightWhile,findIndex,findLastIndex,fromPairs,intersection,intersectionBy,intersectionWith,pull,pullAt,remove,sortedIndex,sortedUniq,takeRight,takeWhile,takeRightWhile,uniqBy,uniqWith,unionBy,without,xor,xorBy,zip,zipObject,toggle,move,insertAt,removeAt,paginate,windowed,binarySearch,setUnion,concat,drop,fill,head,first,flatten,flattenDeep,flattenDepth,indexOf,initial,join,last,lastIndexOf,nth,pullAll,reverse,slice,tail,take,uniq,union,unzip,forEach,forEachRight,map,filter,reject,find,findLast,every,some,reduce,reduceRight,countBy,groupBy,keyBy,groupMap,includes,invokeMap,orderBy,sortBy,partition,sample,shuffle,sampleSize,size,pivot,each,eachRight,indexBy,flatMap,flatMapDeep,flatMapDepth,assign,assignIn,defaults,defaultsDeep,toPairsIn,findKey,findLastKey,forIn,forOwn,functionsIn,has,hasIn,invert,invertBy,keysIn,mapKeys,mapValues,mergeWith,pick,pickBy,omit,omitBy,result,transform,unset,update,updateWith,diff,prune,flattenObject,unflattenObject,freezeDeep,produce,redact,sortKeys,renameKeys,extend,at,toPairs,entries,entriesIn,functions,get,keys,merge,set,setWith,values,valuesIn,pad,trim,trimStart,trimEnd,truncate,slugify,mask,truncateWords,formatBytes,interpolate,fuzzyMatch,toCsv,parseCsv,graphemes,segmentWords,formatList,pluralize,maskEmail,words,lowerFirst,upperFirst,capitalize,camelCase,kebabCase,snakeCase,lowerCase,upperCase,startCase,deburr,endsWith,startsWith,escape,unescape,escapeRegExp,padStart,padEnd,repeat,replace,split,toLower,toUpper,stripHtml,stripAnsi,after,before,curry,curryRight,debounce,memoize,rateLimit,ary,unary,bind,throttle,defer,delay,flip,negate,once,overArgs,partial,partialRight,rearg,rest,spread,wrap,timeout,retry,pMap,debounceAsync,throttleAsync,tryCatch,poll,pFilter,createQueue,circuitBreaker,batchAsync,singleFlight,withTimeoutSignal,withResolvers,pSettled,measureAsync,sleep,sum,sumBy,max,maxBy,min,minBy,median,percent,add,subtract,multiply,divide,ceil,floor,round,mean,meanBy,clamp,inRange,random,formatCurrency,formatNumber,randomInt,formatDuration,relativeTime,now,attempt,cond,range,times,invariant,assertNever,parseQuery,buildQuery,createEmitter,uuid,coalesce,sha256,parseJwt,isValidUrl,createCache,stopwatch,ensureError,conforms,constant,defaultTo,flow,flowRight,identity,iteratee,matches,matchesProperty,method,methodOf,noop,nthArg,over,overEvery,overSome,property,propertyOf,rangeRight,stubArray,stubFalse,stubObject,stubString,stubTrue,uniqueId,toPath,pipe,tap,chain,createSignal,thru,toBase64,fromBase64,base64UrlEncode,base64UrlDecode,detectImageFormat,isImage,getImageDimensions,toDataUrl,parseDataUrl,imageToBase64,base64ToBlob,convertImage,heicToJpg,isHeic,hmacSha256,verifyHmac,encryptText,decryptText,hashObject,randomToken,verifyJwt,streamToBytes,streamToText,compressText,decompressText,streamLines,renderHtmlTemplate,dismissToast,clearToasts,showToast,apiRequest,fetchJson,createApiClient,matchUrlPattern,copyText,readClipboard,createBroadcast,createStorage,downloadFile,formToObject,objectToFormData,parseCookies,serializeCookie,ApiError};
 g.FastToolkit = ft;
 g._ft = ft;
 })(typeof globalThis!=='undefined'?globalThis:window);

@@ -316,6 +316,42 @@ export interface BroadcastHelper<T = unknown> {
   close(): void;
 }
 
+export interface JwtVerifyResult<T = Record<string, unknown>> {
+  valid: boolean;
+  expired: boolean;
+  reason?: string;
+  header?: Record<string, unknown>;
+  payload?: T;
+}
+
+export interface StorageBackend {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+  clear(): void;
+  readonly length: number;
+  key(index: number): string | null;
+}
+
+export interface StorageHelper<T = unknown> {
+  get<V = T>(key: string, fallback?: V): V | undefined;
+  set<V = T>(key: string, value: V, ttlMs?: number): void;
+  has(key: string): boolean;
+  remove(key: string): void;
+  clear(): void;
+  keys(): string[];
+}
+
+export interface CookieSerializeOptions {
+  maxAge?: number;
+  expires?: Date;
+  domain?: string;
+  path?: string;
+  httpOnly?: boolean;
+  secure?: boolean;
+  sameSite?: 'Strict' | 'Lax' | 'None' | 'strict' | 'lax' | 'none';
+}
+
 export const VERSION: string;
 
 // Array
@@ -510,6 +546,7 @@ export function graphemes(str?: string, locale?: string): string[];
 export function segmentWords(str?: string, locale?: string): string[];
 export function formatList(items: Iterable<unknown>, options?: { locale?: string; style?: 'long' | 'short' | 'narrow'; type?: 'conjunction' | 'disjunction' | 'unit' }): string;
 export function pluralize(count: number, singular: string, plural?: string, options?: { includeCount?: boolean; locale?: string }): string;
+export function maskEmail(email?: string, visibleChars?: number): string;
 
 // Lang
 export function castArray<T>(value?: T | T[]): T[];
@@ -686,6 +723,7 @@ export function parseJwt<T = Record<string, unknown>>(token: string): JwtParts<T
 export function isValidUrl(input: string, protocols?: readonly string[]): boolean;
 export function createCache<K = string, V = unknown>(options?: { ttl?: number; maxSize?: number }): TtlCache<K, V>;
 export function stopwatch(): Stopwatch;
+export function ensureError(value: unknown): Error;
 
 // Media, Image & Base64
 export function toBase64(input: string | Uint8Array | ArrayBuffer): string;
@@ -710,12 +748,14 @@ export function encryptText(plaintext: string, password: string): Promise<string
 export function decryptText(token: string, password: string): Promise<string>;
 export function hashObject(value: unknown): Promise<string>;
 export function randomToken(length?: number, alphabet?: string): string;
+export function verifyJwt<T = Record<string, unknown>>(token: string, secret: string | Uint8Array, options?: { checkExpiry?: boolean; clockToleranceSec?: number }): Promise<JwtVerifyResult<T>>;
 
 // Streams & Compression
 export function streamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array>;
 export function streamToText(stream: ReadableStream<Uint8Array | string>): Promise<string>;
 export function compressText(input: string | Uint8Array | ArrayBuffer, options?: { format?: CompressionEncoding; output?: 'base64' | 'bytes' }): Promise<string | Uint8Array>;
 export function decompressText(input: string | Uint8Array | ArrayBuffer, options?: { format?: CompressionEncoding }): Promise<string>;
+export function streamLines(stream: ReadableStream<Uint8Array | string>): AsyncGenerator<string, void, unknown>;
 
 // Web, API Client & HTML Toast
 export function renderHtmlTemplate(template: string, data?: Record<string, unknown>, options?: { escapeValues?: boolean; fallback?: string }): string;
@@ -729,6 +769,12 @@ export function matchUrlPattern(pattern: string, url: string): UrlPatternMatch;
 export function copyText(text: string): Promise<boolean>;
 export function readClipboard(): Promise<string | null>;
 export function createBroadcast<T = unknown>(channelName: string): BroadcastHelper<T>;
+export function createStorage<T = unknown>(namespace?: string, options?: { storage?: 'local' | 'session' | StorageBackend; defaultTtlMs?: number }): StorageHelper<T>;
+export function downloadFile(data: Blob | Uint8Array | ArrayBuffer | string, filename: string, mimeType?: string): boolean;
+export function formToObject(source: FormData | { elements?: unknown } | Iterable<readonly [string, unknown]>, options?: { coerce?: boolean }): Record<string, unknown>;
+export function objectToFormData(obj: Record<string, unknown>, form?: FormData, prefix?: string): FormData;
+export function parseCookies(cookieHeader?: string): Record<string, string>;
+export function serializeCookie(name: string, value: string, options?: CookieSerializeOptions): string;
 
 export function pipe<A>(value: A): A;
 export function pipe<A, B>(value: A, fn1: (a: A) => B): B;

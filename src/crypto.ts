@@ -209,3 +209,48 @@ export function randomToken(length = 21, alphabet = CRYPTO_URL_ALPHABET): string
   }
   return out;
 }
+
+export interface JwtVerifyResult<T = Record<string, unknown>> {
+  valid: boolean;
+  expired: boolean;
+  reason?: string;
+  header?: Record<string, unknown>;
+  payload?: T;
+}
+
+/** Verifies an HS256 JWT signature via Web Crypto and checks optional `exp`/`nbf` timestamps. */
+export async function verifyJwt<T = Record<string, unknown>>(
+  token: string,
+  secret: string | Uint8Array,
+  { checkExpiry = true, clockToleranceSec = 0 }: { checkExpiry?: boolean; clockToleranceSec?: number } = {}
+): Promise<JwtVerifyResult<T>> {
+  const parts = String(token ?? '').split('.');
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+    return { valid: false, expired: false, reason: 'MALFORMED_TOKEN' };
+  }
+  try {
+    const header = JSON.parse(new TextDecoder().decode(cryptoFromB64(parts[0]))) as Record<string, unknown>;
+    const payload = JSON.parse(new TextDecoder().decode(cryptoFromB64(parts[1]))) as T & {
+      exp?: number;
+      nbf?: number;
+    };
+    if (header.alg !== 'HS256') {
+      return { valid: false, expired: false, reason: 'UNSUPPORTED_ALG', header, payload };
+    }
+    const sigOk = await verifyHmac(`${parts[0]}.${parts[1]}`, parts[2], secret, 'base64url');
+    if (!sigOk) {
+      return { valid: false, expired: false, reason: 'INVALID_SIGNATURE', header, payload };
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    const tol = Math.max(0, clockToleranceSec);
+    if (checkExpiry && typeof payload.exp === 'number' && nowSec - tol >= payload.exp) {
+      return { valid: false, expired: true, reason: 'TOKEN_EXPIRED', header, payload };
+    }
+    if (checkExpiry && typeof payload.nbf === 'number' && nowSec + tol < payload.nbf) {
+      return { valid: false, expired: false, reason: 'TOKEN_NOT_ACTIVE', header, payload };
+    }
+    return { valid: true, expired: false, header, payload };
+  } catch {
+    return { valid: false, expired: false, reason: 'INVALID_JSON' };
+  }
+}

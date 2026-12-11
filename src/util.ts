@@ -378,3 +378,14 @@ export function stopwatch(): Stopwatch {
     },
   };
 }
+
+/** Normalizes any unknown thrown value into a proper `Error` instance while preserving Error objects. */
+export function ensureError(value: unknown): Error {
+  if (value instanceof Error) return value;
+  if (typeof value === 'string') return new Error(value || 'Unknown error');
+  try {
+    return new Error(JSON.stringify(value));
+  } catch {
+    return new Error(String(value));
+  }
+}

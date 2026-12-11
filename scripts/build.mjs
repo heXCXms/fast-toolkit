@@ -178,7 +178,7 @@ function stripModuleDirectives(code) {
     .replace(/^import(?:\s+[\s\S]*?\s+|\s*\{[\s\S]*?\}\s*)from\s*['"][^'"]+['"];\s*$/gm, '')
     .replace(/^export\s*\{[^}]*\}\s*from\s*['"][^'"]+['"];\s*$/gm, '')
     .replace(/^export\s*\*\s*from\s*['"][^'"]+['"];\s*$/gm, '')
-    .replace(/^export\s+(async\s+)?function\s+/gm, '$1function ')
+    .replace(/^export\s+(async\s+)?function(\s*\*?\s*)/gm, '$1function$2')
     .replace(/^export\s+(class)\s+/gm, '$1 ')
     .replace(/^export\s+(const|let|var)\s+/gm, '$1 ')
     .replace(/^export\s*\{[^}]*\};\s*$/gm, '');
@@ -186,7 +186,7 @@ function stripModuleDirectives(code) {
 
 function extractExports(code) {
   const names = new Set();
-  for (const m of code.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
+  for (const m of code.matchAll(/^export\s+(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
   for (const m of code.matchAll(/^export\s+class\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
   for (const m of code.matchAll(/^export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
   for (const m of code.matchAll(/^export\s+\{([^}]*)\}(?:\s*from\s*['"][^'"]+['"])?;/gm)) {

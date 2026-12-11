@@ -119,3 +119,29 @@ export async function decompressText(
   });
   return streamToText(src.pipeThrough(new DS(format) as unknown as ReadableWritablePair<Uint8Array, Uint8Array>));
 }
+
+/** Async generator streaming decoded UTF-8 lines incrementally from any Web `ReadableStream` (ideal for SSE/NDJSON). */
+export async function* streamLines(
+  stream: ReadableStream<Uint8Array | string>
+): AsyncGenerator<string, void, unknown> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = typeof value === 'string' ? value : value ? decoder.decode(value, { stream: true }) : '';
+      buffer += chunk;
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
+      for (let i = 0; i < lines.length; i++) {
+        yield lines[i];
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.length > 0) yield buffer;
+  } finally {
+    reader.releaseLock();
+  }
+}

@@ -327,3 +327,17 @@ export function pluralize(
   const word = category === 'one' ? singular : plural ?? (singular.endsWith('s') ? `${singular}es` : `${singular}s`);
   return includeCount ? `${n} ${word}` : word;
 }
+
+/** Masks the local part of an email address for privacy-safe logs and UI (`alex.dev@example.com` -> `al*****v@example.com`). */
+export function maskEmail(email = '', visibleChars = 2): string {
+  const s = String(email ?? '').trim();
+  const atIdx = s.indexOf('@');
+  if (atIdx <= 0 || atIdx === s.length - 1) return s;
+  const local = s.slice(0, atIdx);
+  const domain = s.slice(atIdx + 1);
+  const keep = Math.max(1, Math.min(Math.trunc(visibleChars), Math.max(1, local.length - 1)));
+  if (local.length <= 2) return `${local[0]}*@${domain}`;
+  const tailChar = local.length > keep + 1 ? local[local.length - 1] : '';
+  const stars = '*'.repeat(Math.max(2, local.length - keep - tailChar.length));
+  return `${local.slice(0, keep)}${stars}${tailChar}@${domain}`;
+}

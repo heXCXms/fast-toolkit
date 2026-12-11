@@ -18,13 +18,26 @@
 
 ## Why `fast-toolkit`?
 
-**`fast-toolkit`** delivers **390** clean, expressive TypeScript &amp; JavaScript utilities with **zero runtime dependencies**, **strict TypeScript types**, and real-world API client, HTML toast, image/HEIC, crypto, compression, CSV, and formatting helpers out of the box:
+**`fast-toolkit`** delivers **400** clean, expressive TypeScript &amp; JavaScript utilities with **zero runtime dependencies**, **strict TypeScript types**, and real-world API client, HTML toast, JWT/AES-GCM crypto, compression, FormData/cookie, image/HEIC, CSV, and formatting helpers out of the box:
 
-- **TypeScript-First (No `@types/*` Needed):** Full `.d.ts` type definitions included—strict generics for `pick`, `omit`, `uniqBy`, `groupBy`, `partition`, `pipe`, `produce`, `createEmitter`, `createSignal`, `createApiClient`, `showToast`, type-narrowing `isDefined()`, assertion `invariant()`, and `assertNever()`.
+- **TypeScript-First (No `@types/*` Needed):** Full `.d.ts` type definitions included—strict generics for `pick`, `omit`, `uniqBy`, `groupBy`, `partition`, `pipe`, `produce`, `createEmitter`, `createSignal`, `createApiClient`, `showToast`, `verifyJwt`, `createStorage`, type-narrowing `isDefined()`, assertion `invariant()`, and `assertNever()`.
 - **High Performance:** Fast-path loops with precompiled RegExps and zero wrapper overhead—up to **4M+ ops/sec** on object/string helpers (`npm run bench`).
-- **Lightweight & Tree-Shakable:** Full ESM/UMD bundle is **~32.78 KB gzipped** with **390** exports, and individual subpath ESM imports (`fast-toolkit/array`, `fast-toolkit/web`, `fast-toolkit/crypto`, `fast-toolkit/stream`, `fast-toolkit/media`, etc.) start at **~0.39 KB gzipped**.
+- **Lightweight & Tree-Shakable:** All-in-one full bundle with **400** exports and 16 tree-shakable ESM subpaths (`fast-toolkit/array`, `fast-toolkit/web`, `fast-toolkit/crypto`, `fast-toolkit/stream`, `fast-toolkit/media`, etc.) starting at **~0.39 KB gzipped**.
 - **Zero Dependencies & Safe by Design:** 0 runtime dependencies, zero `eval`/`Function` usage, XSS-escaped HTML templates, and built-in guards against `__proto__`, `constructor`, and `prototype` pollution.
-- **v1.2.0 Modern Web, API Client, Toast & Media Powerups:** Added `createApiClient`, `apiRequest`, `fetchJson`, `showToast`, `renderHtmlTemplate`, `dismissToast`, `clearToasts`, `detectImageFormat`, `getImageDimensions`, `imageToBase64`, `base64ToBlob`, `convertImage`, `heicToJpg`, `sha256`, `hmacSha256`, `verifyHmac`, `encryptText`, `decryptText`, `hashObject`, `randomToken`, `compressText`, `decompressText`, `graphemes`, `segmentWords`, `formatList`, `pluralize`, `formatNumber`, `setUnion`, `withTimeoutSignal`, `withResolvers`, `pSettled`, `measureAsync`, `createCache`, `stopwatch`, `singleFlight`, `parseJwt`, `isValidUrl`, `matchUrlPattern`, `copyText`, `readClipboard`, `createBroadcast`.
+- **v1.2.0 Modern Web, API Client, Toast & Media Powerups:** Added `createApiClient`, `apiRequest`, `fetchJson`, `showToast`, `renderHtmlTemplate`, `dismissToast`, `clearToasts`, `createStorage`, `downloadFile`, `formToObject`, `objectToFormData`, `parseCookies`, `serializeCookie`, `detectImageFormat`, `getImageDimensions`, `imageToBase64`, `base64ToBlob`, `convertImage`, `heicToJpg`, `sha256`, `hmacSha256`, `verifyHmac`, `encryptText`, `decryptText`, `verifyJwt`, `hashObject`, `randomToken`, `compressText`, `decompressText`, `streamLines`, `graphemes`, `segmentWords`, `formatList`, `pluralize`, `formatNumber`, `maskEmail`, `ensureError`, `setUnion`, `withTimeoutSignal`, `withResolvers`, `pSettled`, `measureAsync`, `createCache`, `stopwatch`, `singleFlight`, `parseJwt`, `isValidUrl`, `matchUrlPattern`, `copyText`, `readClipboard`, `createBroadcast`.
+
+---
+
+## Why Choose `fast-toolkit` Over Legacy & Multi-Package Stacks?
+
+| Capability | `fast-toolkit` v1.2.0 | Legacy ES5 Utility Libraries | Multi-Package DIY Stack |
+| --- | --- | --- | --- |
+| **Runtime Dependencies** | **0 dependencies** | Often 0 (legacy core only) | 5–12 separate packages + sub-deps |
+| **Native Modern Engine** | Web Crypto (`AES-GCM`, `HMAC`, `SHA-256`), `CompressionStream`, `Intl.Segmenter`, `AbortSignal.any`, `FormData` | Built around ES5 polyfills & loops | Mixed API styles, duplicate polyfills |
+| **Included Domains** | **400 APIs**: Collections, Async Queues, API Client, HTML Toasts, Crypto/JWT, Streams, Media/HEIC, Cookies/Storage | Collections, objects, strings only | Requires separate HTTP, toast, JWT, gzip, CSV & clone libs |
+| **TypeScript Types** | **First-class `.d.ts` built-in** (strict narrowing & pipeline types) | Separate `@types/*` package | Version mismatches across packages |
+| **Resilient API + Error Toast** | `createApiClient` (LRU/TTL cache + backoff retry + GET dedupe) + XSS-safe `showToast` | Not included | Manual `fetch` + interceptor + UI toast glue |
+| **Security Hardening** | Zero `eval`, `__proto__` guards on paths/forms/cookies, HTML-escaped templates | Varying path guards | Easy to miss sanitization per package |
 
 ---
 

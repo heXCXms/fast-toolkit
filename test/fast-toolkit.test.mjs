@@ -671,3 +671,78 @@ test('v1.2.0 HTML Template Toast & Resilient API Client (cache, retry, dedupe, e
   assert.deepEqual(match.params, { id: '42', postId: '7' });
   assert.equal(await ft.readClipboard(), null);
 });
+
+test('v1.2.0 Edge, Auth, StreamLines, Storage, Cookies & FormData (400-export suite)', async () => {
+  // ensureError & maskEmail
+  const existingErr = new Error('original');
+  assert.equal(ft.ensureError(existingErr), existingErr);
+  assert.equal(ft.ensureError('oops').message, 'oops');
+  assert.equal(ft.ensureError({ code: 42 }).message, '{"code":42}');
+  assert.equal(ft.maskEmail('alex.dev@example.com'), 'al*****v@example.com');
+  assert.equal(ft.maskEmail('ab@example.com'), 'a*@example.com');
+
+  // verifyJwt (sign with hmacSha256 & verify + check tampering/expiry)
+  const jwtHdr = ft.base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const jwtPay = ft.base64UrlEncode(JSON.stringify({ sub: 'u_9', role: 'admin', exp: Math.floor(Date.now() / 1000) + 600 }));
+  const jwtSig = await ft.hmacSha256(`${jwtHdr}.${jwtPay}`, 'jwt-secret', 'base64url');
+  const validRes = await ft.verifyJwt(`${jwtHdr}.${jwtPay}.${jwtSig}`, 'jwt-secret');
+  assert.equal(validRes.valid, true);
+  assert.equal(validRes.expired, false);
+  assert.equal(validRes.payload.sub, 'u_9');
+
+  const badRes = await ft.verifyJwt(`${jwtHdr}.${jwtPay}.wrongsig`, 'jwt-secret');
+  assert.equal(badRes.valid, false);
+  assert.equal(badRes.reason, 'INVALID_SIGNATURE');
+
+  const expPay = ft.base64UrlEncode(JSON.stringify({ sub: 'u_9', exp: Math.floor(Date.now() / 1000) - 60 }));
+  const expSig = await ft.hmacSha256(`${jwtHdr}.${expPay}`, 'jwt-secret', 'base64url');
+  const expRes = await ft.verifyJwt(`${jwtHdr}.${expPay}.${expSig}`, 'jwt-secret');
+  assert.equal(expRes.valid, false);
+  assert.equal(expRes.expired, true);
+  assert.equal(expRes.reason, 'TOKEN_EXPIRED');
+
+  // streamLines async generator
+  const lineStream = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode('data: 1\n'));
+      c.enqueue(new TextEncoder().encode('data: 2\r\ndata: 3'));
+      c.close();
+    },
+  });
+  const collected = [];
+  for await (const line of ft.streamLines(lineStream)) collected.push(line);
+  assert.deepEqual(collected, ['data: 1', 'data: 2', 'data: 3']);
+
+  // createStorage (SSR memory fallback + TTL expiration + keys/clear)
+  const store = ft.createStorage('app_test');
+  store.set('theme', 'midnight-indigo');
+  assert.equal(store.get('theme'), 'midnight-indigo');
+  assert.equal(store.has('theme'), true);
+  store.set('ephemeral', 123, 25);
+  assert.deepEqual(store.keys().sort(), ['ephemeral', 'theme']);
+  await ft.sleep(35);
+  assert.equal(store.get('ephemeral'), undefined);
+  store.clear();
+  assert.deepEqual(store.keys(), []);
+
+  // objectToFormData -> formToObject roundtrip & prototype-pollution resistance
+  const fd = ft.objectToFormData({ user: { name: 'Ada', active: true }, score: 99, tags: ['ts', 'api'] });
+  const parsedForm = ft.formToObject(fd, { coerce: true });
+  assert.deepEqual(parsedForm, { user: { name: 'Ada', active: true }, score: 99, tags: ['ts', 'api'] });
+  const unsafeParsed = ft.formToObject([['__proto__.polluted', 'yes'], ['ok', '1']], { coerce: true });
+  assert.equal(({}).polluted, undefined);
+  assert.equal(unsafeParsed.ok, 1);
+
+  // parseCookies & serializeCookie + SSR downloadFile guard
+  const cookieHeader = ft.serializeCookie('sid', 'tok/123', {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'strict',
+    maxAge: 3600,
+    path: '/',
+  });
+  assert.equal(cookieHeader.includes('HttpOnly'), true);
+  assert.equal(cookieHeader.includes('SameSite=Strict'), true);
+  assert.deepEqual(ft.parseCookies('sid=tok%2F123; prefs="dark"'), { sid: 'tok/123', prefs: 'dark' });
+  assert.equal(ft.downloadFile('hello', 'note.txt'), false);
+});

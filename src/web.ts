@@ -1,6 +1,6 @@
 /** Zero-dependency modern Web, Toast Notification & Resilient API Client utilities (Node 18+ & Browsers). */
 
-import { baseGet, isPlainObject } from './internal/helpers.ts';
+import { baseGet, isPlainObject, isSafeKey } from './internal/helpers.ts';
 import { retry, withTimeoutSignal } from './async.ts';
 import { createCache, type TtlCache } from './util.ts';
 
@@ -890,4 +890,295 @@ export function createBroadcast<T = unknown>(channelName: string): BroadcastHelp
       channel?.close();
     },
   };
+}
+
+export interface StorageBackend {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+  clear(): void;
+  readonly length: number;
+  key(index: number): string | null;
+}
+
+export interface StorageHelper<T = unknown> {
+  get<V = T>(key: string, fallback?: V): V | undefined;
+  set<V = T>(key: string, value: V, ttlMs?: number): void;
+  has(key: string): boolean;
+  remove(key: string): void;
+  clear(): void;
+  keys(): string[];
+}
+
+/** Creates an SSR-safe, namespaced, TTL-aware JSON wrapper over `localStorage` / `sessionStorage` with automatic in-memory fallback. */
+export function createStorage<T = unknown>(
+  namespace = 'ft',
+  { storage = 'local', defaultTtlMs }: { storage?: 'local' | 'session' | StorageBackend; defaultTtlMs?: number } = {}
+): StorageHelper<T> {
+  const mem = new Map<string, string>();
+  const memBackend: StorageBackend = {
+    getItem: (k) => (mem.has(k) ? mem.get(k)! : null),
+    setItem: (k, v) => {
+      mem.set(k, v);
+    },
+    removeItem: (k) => {
+      mem.delete(k);
+    },
+    clear: () => mem.clear(),
+    get length() {
+      return mem.size;
+    },
+    key: (idx) => Array.from(mem.keys())[idx] ?? null,
+  };
+
+  let backend: StorageBackend = memBackend;
+  if (typeof storage === 'object' && storage !== null) {
+    backend = storage;
+  } else {
+    try {
+      const g = globalThis as { localStorage?: StorageBackend; sessionStorage?: StorageBackend };
+      const picked = storage === 'session' ? g.sessionStorage : g.localStorage;
+      if (picked) {
+        const probe = '__ft_probe__';
+        picked.setItem(probe, '1');
+        picked.removeItem(probe);
+        backend = picked;
+      }
+    } catch {
+      backend = memBackend;
+    }
+  }
+
+  const prefix = namespace ? `${namespace}:` : '';
+  const fullKey = (k: string) => `${prefix}${k}`;
+
+  const readRecord = <V = T>(key: string): { hit: boolean; value?: V } => {
+    try {
+      const raw = backend.getItem(fullKey(key));
+      if (raw === null) return { hit: false };
+      const parsed = JSON.parse(raw) as { v: V; exp?: number | null };
+      if (parsed && typeof parsed === 'object' && 'v' in parsed) {
+        if (parsed.exp != null && Date.now() >= parsed.exp) {
+          backend.removeItem(fullKey(key));
+          return { hit: false };
+        }
+        return { hit: true, value: parsed.v };
+      }
+      return { hit: true, value: parsed as unknown as V };
+    } catch {
+      return { hit: false };
+    }
+  };
+
+  return {
+    get<V = T>(key: string, fallback?: V): V | undefined {
+      const rec = readRecord<V>(key);
+      return rec.hit ? rec.value : fallback;
+    },
+    set<V = T>(key: string, value: V, ttlMs = defaultTtlMs): void {
+      const exp = ttlMs != null ? Date.now() + Math.max(0, ttlMs) : null;
+      const payload = JSON.stringify({ v: value, exp });
+      try {
+        backend.setItem(fullKey(key), payload);
+      } catch {
+        memBackend.setItem(fullKey(key), payload);
+      }
+    },
+    has: (key: string) => readRecord(key).hit,
+    remove(key: string): void {
+      backend.removeItem(fullKey(key));
+    },
+    keys(): string[] {
+      const out: string[] = [];
+      for (let i = 0; i < backend.length; i++) {
+        const k = backend.key(i);
+        if (k && (!prefix || k.startsWith(prefix))) {
+          const shortKey = prefix ? k.slice(prefix.length) : k;
+          if (readRecord(shortKey).hit) out.push(shortKey);
+        }
+      }
+      return out;
+    },
+    clear(): void {
+      const owned = this.keys();
+      for (let i = 0; i < owned.length; i++) backend.removeItem(fullKey(owned[i]));
+    },
+  };
+}
+
+/** Triggers a clean client-side file download in Browsers (`Blob`, `Uint8Array`, JSON/CSV/text); returns `false` in Node/SSR. */
+export function downloadFile(
+  data: Blob | Uint8Array | ArrayBuffer | string,
+  filename: string,
+  mimeType?: string
+): boolean {
+  const doc = (globalThis as { document?: any }).document;
+  if (!doc?.body || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof Blob === 'undefined') {
+    return false;
+  }
+  const lower = String(filename ?? '').toLowerCase();
+  const inferredMime =
+    mimeType ??
+    (lower.endsWith('.json')
+      ? 'application/json;charset=utf-8'
+      : lower.endsWith('.csv')
+      ? 'text/csv;charset=utf-8'
+      : lower.endsWith('.svg')
+      ? 'image/svg+xml'
+      : typeof data === 'string'
+      ? 'text/plain;charset=utf-8'
+      : 'application/octet-stream');
+
+  let blob: Blob;
+  if (data instanceof Blob) {
+    blob = data;
+  } else if (data instanceof Uint8Array) {
+    const ab = new ArrayBuffer(data.byteLength);
+    new Uint8Array(ab).set(data);
+    blob = new Blob([ab], { type: inferredMime });
+  } else {
+    blob = new Blob([data], { type: inferredMime });
+  }
+
+  const url = URL.createObjectURL(blob);
+  const link = doc.createElement('a');
+  link.href = url;
+  link.download = filename || 'download';
+  link.style.display = 'none';
+  doc.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+
+function coerceFormScalar(val: unknown): unknown {
+  if (typeof val !== 'string') return val;
+  if (val === 'true') return true;
+  if (val === 'false') return false;
+  if (val === 'null') return null;
+  if (val !== '' && !Number.isNaN(Number(val)) && /^-?\d+(?:\.\d+)?$/.test(val.trim())) {
+    return Number(val);
+  }
+  return val;
+}
+
+/** Serializes a `FormData`, `<form>` element, or `[key, value]` entries into a nested object (prototype-pollution safe). */
+export function formToObject(
+  source: FormData | { elements?: unknown } | Iterable<readonly [string, unknown]>,
+  { coerce = false }: { coerce?: boolean } = {}
+): Record<string, unknown> {
+  const entries: Iterable<readonly [string, unknown]> =
+    typeof FormData !== 'undefined' && source instanceof FormData
+      ? (source as unknown as Iterable<readonly [string, unknown]>)
+      : typeof (source as { nodeName?: string })?.nodeName === 'string' && typeof FormData !== 'undefined'
+      ? (new FormData(source as HTMLFormElement) as unknown as Iterable<readonly [string, unknown]>)
+      : (source as Iterable<readonly [string, unknown]>);
+
+  const out: Record<string, unknown> = {};
+  for (const [rawKey, rawVal] of entries || []) {
+    const isExplicitArray = rawKey.endsWith('[]');
+    const cleanKey = isExplicitArray ? rawKey.slice(0, -2) : rawKey;
+    const parts = cleanKey.split('.').filter(Boolean);
+    if (!parts.length || parts.some((p) => !isSafeKey(p))) continue;
+
+    const val = coerce ? coerceFormScalar(rawVal) : rawVal;
+    let cur: Record<string, unknown> = out;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const k = parts[i];
+      if (!isPlainObject(cur[k])) cur[k] = {};
+      cur = cur[k] as Record<string, unknown>;
+    }
+    const leaf = parts[parts.length - 1];
+    if (isExplicitArray) {
+      if (!Array.isArray(cur[leaf])) cur[leaf] = [];
+      (cur[leaf] as unknown[]).push(val);
+    } else if (leaf in cur) {
+      if (Array.isArray(cur[leaf])) (cur[leaf] as unknown[]).push(val);
+      else cur[leaf] = [cur[leaf], val];
+    } else {
+      cur[leaf] = val;
+    }
+  }
+  return out;
+}
+
+/** Encodes a plain/nested object (`Blob`, `File`, arrays, scalars) into a standard `FormData` payload. */
+export function objectToFormData(obj: Record<string, unknown>, form?: FormData, prefix = ''): FormData {
+  const fd = form ?? new FormData();
+  if (!obj || typeof obj !== 'object') return fd;
+  for (const [key, val] of Object.entries(obj)) {
+    if (!isSafeKey(key) || val === undefined) continue;
+    const fieldKey = prefix ? `${prefix}.${key}` : key;
+    if (val === null) {
+      fd.append(fieldKey, '');
+    } else if (typeof Blob !== 'undefined' && val instanceof Blob) {
+      fd.append(fieldKey, val);
+    } else if (Array.isArray(val)) {
+      for (let i = 0; i < val.length; i++) {
+        const item = val[i];
+        if (item === undefined) continue;
+        if (typeof Blob !== 'undefined' && item instanceof Blob) fd.append(`${fieldKey}[]`, item);
+        else if (isPlainObject(item)) objectToFormData(item, fd, `${fieldKey}[${i}]`);
+        else fd.append(`${fieldKey}[]`, item === null ? '' : String(item));
+      }
+    } else if (val instanceof Date) {
+      fd.append(fieldKey, val.toISOString());
+    } else if (isPlainObject(val)) {
+      objectToFormData(val, fd, fieldKey);
+    } else {
+      fd.append(fieldKey, String(val));
+    }
+  }
+  return fd;
+}
+
+/** Parses an HTTP `Cookie` header string into a key-value map safely without throwing on malformed encodings. */
+export function parseCookies(cookieHeader = ''): Record<string, string> {
+  const out: Record<string, string> = {};
+  const raw = String(cookieHeader ?? '');
+  if (!raw.trim()) return out;
+  const parts = raw.split(';');
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i].trim();
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    const key = part.slice(0, eq).trim();
+    if (!isSafeKey(key)) continue;
+    let val = part.slice(eq + 1).trim();
+    if (val.startsWith('"') && val.endsWith('"') && val.length >= 2) val = val.slice(1, -1);
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+export interface CookieSerializeOptions {
+  maxAge?: number;
+  expires?: Date;
+  domain?: string;
+  path?: string;
+  httpOnly?: boolean;
+  secure?: boolean;
+  sameSite?: 'Strict' | 'Lax' | 'None' | 'strict' | 'lax' | 'none';
+}
+
+/** Serializes an HTTP `Set-Cookie` header string with `HttpOnly`, `Secure`, `SameSite`, and `Max-Age` flags. */
+export function serializeCookie(name: string, value: string, options: CookieSerializeOptions = {}): string {
+  const parts = [`${encodeURIComponent(name)}=${encodeURIComponent(value)}`];
+  if (options.maxAge !== undefined) parts.push(`Max-Age=${Math.trunc(options.maxAge)}`);
+  if (options.domain) parts.push(`Domain=${options.domain}`);
+  if (options.path) parts.push(`Path=${options.path}`);
+  if (options.expires instanceof Date) parts.push(`Expires=${options.expires.toUTCString()}`);
+  if (options.httpOnly) parts.push('HttpOnly');
+  if (options.secure) parts.push('Secure');
+  if (options.sameSite) {
+    const norm = options.sameSite.charAt(0).toUpperCase() + options.sameSite.slice(1).toLowerCase();
+    parts.push(`SameSite=${norm}`);
+  }
+  return parts.join('; ');
 }
